@@ -9,7 +9,7 @@ import {
 import type {
   HubRegistrationStatus,
   HubRegistryLinkage,
-} from "../services/hubRegistryBootstrap";
+} from "./hubRegistryBootstrap";
 import type {
   DiscoveredPeer,
   PeerConnectionState,

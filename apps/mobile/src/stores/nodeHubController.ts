@@ -10,7 +10,7 @@ import {
   saveHubRegistryLinkage,
   type HubRegistryBootstrapProfile,
   type HubRegistryLinkage,
-} from "../services/hubRegistryBootstrap";
+} from "./hubRegistryBootstrap";
 import type { HubDirectorySnapshot, NodeUiSettings } from "../types/domain";
 import {
   hasSelectedHubIdentity,

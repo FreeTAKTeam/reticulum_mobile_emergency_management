@@ -1,7 +1,7 @@
 import type { AnnounceRecord, NodeStatus, SyncStatus } from "@reticulum/node-client";
 import { computed, type Ref } from "vue";
 
-import type { HubRegistryBootstrapProfile } from "../services/hubRegistryBootstrap";
+import type { HubRegistryBootstrapProfile } from "./hubRegistryBootstrap";
 import type {
   DiscoveredPeer,
   HubDirectorySnapshot,

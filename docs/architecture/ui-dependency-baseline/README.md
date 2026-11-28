@@ -12,6 +12,7 @@ Report-only: nothing here gates CI.
 | `before/` | Pinned baseline, revision `8bcfdd3d4a656b70c4ef958f621a3f0a24ccca0f` (main, 2026-11-27, clean tree) |
 | `after/` | Same analysis after #387 (commit recorded in `validation.json` → `metadata.source.commit`) |
 | `after-388/` | Same analysis after #388, with the stricter policy |
+| `after-393/` | Same analysis after #393 (no cycles, no exceptions); the quality gate's baseline |
 | `*/dsm.csv`, `*/dsm-reordered.csv`, `*/components.csv`, `*/groups.csv` | archgraph `analyze` output: DSM sorted by id, DSM providers-first with cycles as blocks, fan-in/out, per-layer cohesion/coupling with denominators |
 | `*/validation.json` | archgraph `validate` report: findings with first source evidence, every runtime edge, input SHA-256 |
 | `../../../tools/architecture/ts-import-graph.mjs` | Parser-backed extractor; fixtures in `ts-import-graph.test.mjs` (`npm run test:architecture`) |
@@ -110,8 +111,8 @@ Layers, lowest first. A module may depend on its own layer or lower ones:
 | --- | --- | --- |
 | `types` | `apps/mobile/src/types` | Shared domain types; depends on nothing in the app (`types-are-leaf`) |
 | `native-client` | `packages/node-client/src` | Bridge client; never imports the app (`node-client-is-app-independent`) |
-| `utils` | `apps/mobile/src/utils` | Reusable pure helpers: presentation mapping, input normalisation, settings draft slices and page copy |
-| `services` | `apps/mobile/src/services` | Platform-facing helpers (sharing, notifications, storage) |
+| `services` | `apps/mobile/src/services` | Platform adapters over Capacitor and the bridge (sharing, notifications, storage, permissions); depend only on `node-client` and `types` (since #393) |
+| `utils` | `apps/mobile/src/utils` | Reusable helpers: presentation mapping, input normalisation, settings draft slices and page copy, legacy projections and adapters that persist through `services` |
 | `state` | `apps/mobile/src/stores`, `apps/mobile/src/composables` | Pinia stores, runtime projections, reusable composables, store-backed form helpers (`sosFormDraft`) |
 | `presentation` | `apps/mobile/src/components`, `apps/mobile/src/views` | Generic and feature components (including `components/settings` and its feature-local `use*` helpers), menu/navigation metadata (`components/appNavigation.ts`), route screens |
 | `app-shell` | `apps/mobile/src` | `App.vue`, `main.ts`, `router.ts`, `settingsRoutes.ts` |
@@ -127,8 +128,8 @@ Rules:
 - **Test code** (`*.test.*`, `*.spec.*`, `e2e/`) may import any layer; its `test-*` edges are
   outside the scope and never create findings.
 
-Exceptions (owner REM maintainers, expire 2027-02-28): the `services` ↔ `utils` cycle and
-the `utils → services` layer edge. Both were deferred by #388 as operational (see below).
+Exceptions: none since #393. Until then, #388 deferred the `services` ↔ `utils` cycle and
+the `utils → services` layer edge under dated exceptions.
 
 ### Module ownership
 
@@ -138,9 +139,10 @@ the `utils → services` layer edge. Both were deferred by #388 as operational (
 | Shared app domain types | `apps/mobile/src/types/domain.ts` | Reuse before adding near-duplicates |
 | Reusable UI primitives | top-level `components/*.vue` (`StatusPill`, `ListWindowControls`, `PowerSaverBadge`, `SplashScreen`) | Feature components live in `components/<feature>/` |
 | Menu and navigation metadata | `components/appNavigation.ts` | Read by `App.vue` and `AppToolsMenu` |
-| Formatting and presentation helpers | pure modules in `utils/` (`listWindow`, `settingsIndexSummaries`, `mapMarkerPresentation`, …) | No imports from `services`, `stores`, `composables`, `components`, `views` (except the deferred operational edges below) |
+| Formatting and presentation helpers | pure modules in `utils/` (`listWindow`, `settingsIndexSummaries`, `mapMarkerPresentation`, …) | No imports from `stores`, `composables`, `components`, `views`; platform I/O only through `services` |
 | Generic settings/configuration interfaces | `utils/settingsFormSlices.ts` (`NodeSettingsSlice`, draft slices), `utils/settingsPageCopy.ts`, `stores/nodeSettingsModel.ts` | Store-backed form helpers go in `composables/` (`sosFormDraft`) |
 | Reusable state helpers | `composables/` (`useListWindow`, …) | Feature-local `use*` helpers may stay beside their components |
+| Workflow coordination over the bridge (hub registry bootstrap, mission command envelopes) | `stores/` (`hubRegistryBootstrap.ts` beside `nodeHubController.ts`) | Uses `utils` codecs and `services` storage; not a platform adapter |
 
 ## Results
 
@@ -149,6 +151,7 @@ the `utils → services` layer edge. Both were deferred by #388 as operational (
 | Pinned `8bcfdd3` | 34 | 34/110 = 0.309 | 2 (4, 2) | 1 error (cycle 1), 2 warnings | 2 (#388) |
 | After #387 | 32 | 32/110 = 0.291 | 1 (2) | 0 | 2 (#388) |
 | After #388 | 32 | 32/110 = 0.291 | 1 (2) | 0 | 2 (deferred, operational) |
+| After #393 | 31 | 31/110 = 0.282 | 0 | 0 | 0 |
 
 #387 removed `components → apps/mobile/src` and `composables → components` by moving four
 files, without changing behaviour:
@@ -177,7 +180,7 @@ layer edge. At file level there are no cycles. Each edge, classified:
 No generic UI cycle remains, at directory or file level. The remaining cycle runs only
 through operational modules. Breaking it means first deciding who owns mission sync and
 checklist notifications (assessment proposal 4). That decision is out of scope for #388, so
-the cycle stays under its dated exception, tracked by #393.
+the cycle stays under its dated exception, tracked by #393. (Resolved by #393; see below.)
 
 The policy now makes `layer-order` an error, so any new upward edge outside the exception
 is an error finding. Validated with `--blocking --baseline after/validation.json`: exit 0,
@@ -190,7 +193,7 @@ is an error finding. Validated with `--blocking --baseline after/validation.json
 `.github/workflows/architecture.yml`, a separate workflow, so existing jobs are unchanged. Steps:
 1. Extract the graph with the settings above.
 2. Check that archgraph is exactly `archgraph 0.1.0`. CI installs rev `4e8c84b` (tag `v0.1.0`) and caches it.
-3. Validate against `rem-ui.policy.json` with `after-388/validation.json` as the baseline.
+3. Validate against `rem-ui.policy.json` with `after-393/validation.json` as the baseline.
 4. Write `graph.json`, `validation.json`, `validation.sarif` and `summary.md`. CI uploads them
    as the `architecture-ui-gate` artifact and adds `summary.md` to the job summary.
 
@@ -225,7 +228,7 @@ reports no new findings and no new edges. It reports 2 removed edges
 - the 4-member app-shell cycle;
 - both of those layer-order findings.
 
-The `services` ↔ `utils` cycle remains under its exception (#393).
+The `services` ↔ `utils` cycle remained under its exception until #393 removed it.
 
 ### Switching to blocking
 
@@ -237,3 +240,29 @@ Needs explicit owner review and is not done by this change:
    baseline, and state the reason in the commit.
 3. Add `--blocking` to the gate step and make the check required. With a baseline, only new
    active error findings fail (archgraph exit 1); existing debt does not.
+
+## #393: mission-sync ownership and the last cycle
+
+Decision: **`services` are platform adapters** over Capacitor and the bridge. They depend only
+on `node-client` and `types`, and form the lowest app layer, below `utils`.
+- `services/hubRegistryBootstrap.ts` was the only `services → utils` edge: it imported the
+  `missionSync` and `r3akt` codecs. It is hub-registry workflow coordination, used only by the
+  node store controllers, so it moved unchanged to `stores/hubRegistryBootstrap.ts`.
+- With `services` below `utils`, the existing `utils → services` edges point down and are
+  allowed: checklist notifications, EAM/event projections and legacy storage persist or
+  notify through `services`.
+- None of those operational modules changed.
+
+| | Pairs | Cycles (dir / file) | Active findings | Exceptions |
+| --- | --- | --- | --- | --- |
+| After #388 | 32 | 1 / 0 | 0 | 2 |
+| After #393 | 31 | 0 / 0 | 0 | 0 |
+
+The gate run against `after-388/validation.json` reports:
+- 1 removed edge: `services → utils`;
+- 2 resolved findings: the cycle and the `utils → services` layer edge;
+- 0 new findings.
+
+`after-393/validation.json` is now the gate's baseline. Verified with `npm run test:unit`,
+typecheck, web build, source size, and the full Playwright suite: 164 passed.
+
