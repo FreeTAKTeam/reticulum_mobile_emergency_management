@@ -25,6 +25,29 @@ fn enable_test_communications_relay(node: &Node) -> (String, u64) {
     (id, cursor)
 }
 
+async fn wait_for_relay_item(
+    node: &Node,
+    plugin: &str,
+    cursor: u64,
+    what: &str,
+    matches: impl Fn(&serde_json::Value) -> bool,
+) {
+    let deadline = Instant::now() + TEST_TIMEOUT;
+    // Relay ingress is recorded after the receive event fires, so poll until it lands.
+    while !node.poll_plugin_relay(plugin, Some(cursor), 16).unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(&matches)
+    {
+        assert!(
+            Instant::now() < deadline,
+            "{what} never reached the plugin relay"
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn send_built_telemetry_replication_payload_is_persisted_by_receiver() {
     let _guard = test_lock().lock().await;
@@ -216,23 +239,10 @@ async fn plugin_relay_events_use_mecp_codes_and_do_not_echo_imports() {
             SendMode::Auto {},
         )
         .unwrap();
-    let deadline = Instant::now() + TEST_TIMEOUT;
-    loop {
-        let page = node_b.poll_plugin_relay(&plugin, Some(head), 16).unwrap();
-        if page["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|item| item["kind"] == "event" && item["payload"]["code"] == "MECP/0/B01")
-        {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "Remote event code never reached the Mesh feed"
-        );
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
+    wait_for_relay_item(&node_b, &plugin, head, "Remote event code", |item| {
+        item["kind"] == "event" && item["payload"]["code"] == "MECP/0/B01"
+    })
+    .await;
     let head = node_b.poll_plugin_relay(&plugin, None, 16).unwrap()["cursor"]
         .as_u64()
         .unwrap();
