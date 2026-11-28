@@ -75,7 +75,7 @@ export function summarize(report, graph, mode) {
 export function runGate({
   root = REPO, out, archgraph = process.env.ARCHGRAPH || "archgraph",
   policy = path.join(DOCS, "rem-ui.policy.json"),
-  baseline = path.join(DOCS, "after-388/validation.json"),
+  baseline = path.join(DOCS, "after-393/validation.json"),
   blocking = false, today = new Date().toISOString().slice(0, 10), settings = GRAPH_SETTINGS,
 }) {
   mkdirSync(out, { recursive: true });
