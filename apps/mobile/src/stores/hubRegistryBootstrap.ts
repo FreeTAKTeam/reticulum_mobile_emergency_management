@@ -1,4 +1,4 @@
-import { operationalStorage } from "./operationalStorage";
+import { operationalStorage } from "../services/operationalStorage";
 import type { PacketReceivedEvent } from "@reticulum/node-client";
 
 import {

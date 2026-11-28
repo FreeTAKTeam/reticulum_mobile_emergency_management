@@ -41,7 +41,7 @@ let transpiled = ts.transpileModule(source, {
 }).outputText;
 for (const [specifier, replacement] of [
   ["@reticulum/node-client", nodeClientMock],
-  ["../services/hubRegistryBootstrap", hubRegistryMock],
+  ["./hubRegistryBootstrap", hubRegistryMock],
   ["./nodeSettingsModel", nodeSettingsMock],
   ["./nodeStoreCore", nodeStoreCoreMock],
 ]) {

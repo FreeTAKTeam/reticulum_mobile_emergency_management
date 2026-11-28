@@ -1,7 +1,7 @@
 import { YELLOW_TEAM_UID, type NodeStatus, type ReticulumNodeClient } from "@reticulum/node-client";
 import type { Ref, ShallowRef } from "vue";
 
-import { clearHubRegistryLinkage } from "../services/hubRegistryBootstrap";
+import { clearHubRegistryLinkage } from "./hubRegistryBootstrap";
 import type { CircleTier, DiscoveredPeer, NodeUiSettings, PeerListV1, SavedPeer } from "../types/domain";
 import { persistUiSettingsProjection as storeUiSettingsProjection } from "../utils/legacyState";
 import {

@@ -9,7 +9,7 @@ import type {
 } from "@reticulum/node-client";
 import { reactive, ref, shallowRef } from "vue";
 
-import { loadHubRegistryLinkage } from "../services/hubRegistryBootstrap";
+import { loadHubRegistryLinkage } from "./hubRegistryBootstrap";
 import type { DiscoveredPeer, HubDirectorySnapshot, NodeUiSettings, SavedPeer } from "../types/domain";
 import {
   cloneDefaultSettings,
