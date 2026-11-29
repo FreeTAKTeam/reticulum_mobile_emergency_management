@@ -340,7 +340,7 @@ export function decodeMecpMessage(input: string): DecodedMecpMessage {
   const codes: string[] = [];
   let detailsStart = tokens.length;
   for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index].toUpperCase();
+    const token = tokens[index];
     if (!CODE_PATTERN.test(token)) {
       detailsStart = index;
       break;
