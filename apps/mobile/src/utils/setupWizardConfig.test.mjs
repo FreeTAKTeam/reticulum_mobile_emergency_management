@@ -11,7 +11,12 @@ const transpiled = ts.transpileModule(source, {
   },
 }).outputText;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(transpiled).toString("base64")}`;
-const { SETUP_STEPS } = await import(moduleUrl);
+const { SETUP_STEPS, setupStepsFor } = await import(moduleUrl);
+
+test("Essential mode only asks for identity and SOS", () => {
+  assert.deepEqual(setupStepsFor("essential").map((step) => step.id), ["welcome", "identity", "sos", "review"]);
+  assert.equal(setupStepsFor("full"), SETUP_STEPS);
+});
 
 test("setup wizard steps follow the Settings index order", () => {
   assert.deepEqual(

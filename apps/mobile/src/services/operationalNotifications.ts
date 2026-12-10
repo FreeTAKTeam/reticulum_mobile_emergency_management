@@ -2,6 +2,14 @@ import { notifyOperationalUpdate, type NotificationExtra } from "./notifications
 
 export type OperationalNotificationScope = "eam" | "event" | "chat" | "checklist";
 
+/** Scopes with no screen to open (Essential mode). Set from composables/useAppMode. */
+const mutedScopes = new Set<OperationalNotificationScope>();
+
+export function setMutedOperationalNotificationScopes(scopes: readonly OperationalNotificationScope[]): void {
+  mutedScopes.clear();
+  scopes.forEach((scope) => mutedScopes.add(scope));
+}
+
 const seenByScope = new Map<OperationalNotificationScope, Set<string>>();
 
 function getScopeSet(scope: OperationalNotificationScope): Set<string> {
@@ -44,6 +52,10 @@ export async function notifyOperationalUpdateOnce(
     return false;
   }
   bucket.add(normalizedKey);
+  // Marked as seen above, so switching back to Full does not replay old notifications.
+  if (mutedScopes.has(scope)) {
+    return false;
+  }
   await notifyOperationalUpdate(title, body, extra).catch((error: unknown) => {
     console.warn(
       `[notifications] ${scope} update failed: ${error instanceof Error ? error.message : String(error)}`,

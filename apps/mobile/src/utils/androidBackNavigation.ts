@@ -5,9 +5,10 @@ export type AndroidRouteBackAction = "back" | "dashboard" | "stay";
 export interface AndroidRouteBackState {
   canGoBack: boolean;
   currentPath: string;
+  /** The mode's home screen; Essential mode has no dashboard. */
+  homePath?: string;
 }
 
-const rootPaths = new Set(["/dashboard", "/setup"]);
 const backNavigationHandlers: BackNavigationHandler[] = [];
 
 export function registerBackNavigationHandler(handler: BackNavigationHandler): () => void {
@@ -35,7 +36,7 @@ export function resolveAndroidRouteBackAction(state: AndroidRouteBackState): And
   if (state.canGoBack) {
     return "back";
   }
-  if (rootPaths.has(state.currentPath)) {
+  if (state.currentPath === (state.homePath ?? "/dashboard") || state.currentPath === "/setup") {
     return "stay";
   }
   return "dashboard";

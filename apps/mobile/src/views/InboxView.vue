@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import ConversationList from "../components/messaging/ConversationList.vue";
 import ConversationThread from "../components/messaging/ConversationThread.vue";
 import ListWindowControls from "../components/ListWindowControls.vue";
+import { isEssentialMode } from "../composables/useAppMode";
 import { useListWindow } from "../composables/useListWindow";
 import { useMessagesStore } from "../stores/messagesStore";
 import { useMessagingStore } from "../stores/messagingStore";
@@ -105,7 +106,7 @@ const selectedSavedPeer = computed(() => Object.values(nodeStore.savedByDestinat
 ));
 const chatDisabledReason = computed(() => chatPolicyReason(
   nodeStore.powerState.saverActive, selectedDestinationHex.value, selectedSavedPeer.value,
-  nodeStore.settings.hub.identityHash,
+  nodeStore.settings.hub.identityHash, isEssentialMode.value,
 ));
 const activeThreadMessages = computed(() => {
   const selectedConversationRecord = selectedConversation.value ?? activeThreadConversation.value;
@@ -431,7 +432,7 @@ onUnmounted(() => {
         </option>
       </select>
       <p v-if="threadDestinationOptions.length === 0" class="peer-picker-empty">
-        No reachable saved peers available.
+        {{ isEssentialMode ? "Add someone in Peers to chat with them and to send them your SOS." : "No reachable saved peers available." }}
       </p>
       <p v-else-if="filteredThreadDestinationOptions.length === 0" class="peer-picker-empty">
         No reachable peer matches this search.
@@ -447,6 +448,9 @@ onUnmounted(() => {
       />
     </form>
 
+    <p v-if="isEssentialMode && nodeStore.savedPeerCount === 0" class="peer-picker-empty" data-testid="essential-no-peers">
+      No saved peers yet, so an SOS would reach nobody. <RouterLink to="/peers">Add someone in Peers.</RouterLink>
+    </p>
     <section class="inbox-layout" :class="`pane-${mobilePane}`">
       <section class="panel inbox-panel list-panel">
         <ConversationList
@@ -468,7 +472,8 @@ onUnmounted(() => {
           :target-latitude="targetLatitudeLabel"
           :target-longitude="targetLongitudeLabel"
           :target-eam-href="targetEamHref"
-          :target-map-href="targetMapHref"
+          :target-map-href="isEssentialMode ? '' : targetMapHref"
+          :essential="isEssentialMode"
           :target-message-id="messagingStore.selectedTargetMessageId"
           :sos-map-targets="sosMapTargetsByMessageId"
           :messages="activeThreadMessages"

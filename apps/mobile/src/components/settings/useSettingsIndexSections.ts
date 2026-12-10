@@ -14,6 +14,7 @@ import {
 import { computed, type Component } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 
+import { appMode } from "../../composables/useAppMode";
 import { useTeamDirectory } from "../../composables/useTeamDirectory";
 import { useNodeStore } from "../../stores/nodeStore";
 import { useSosStore } from "../../stores/sosStore";
@@ -31,6 +32,7 @@ import {
   sosSummary,
   teamsSummary,
 } from "../../utils/settingsIndexSummaries";
+import { isRouteAllowed } from "../../utils/appMode";
 import { normalizedTcpClients } from "../../utils/settingsFormSlices";
 
 export interface SettingsIndexRow {
@@ -50,7 +52,8 @@ export interface SettingsIndexSection {
   foldedSummary: string;
 }
 
-function section(id: string, label: string, rows: SettingsIndexRow[]): SettingsIndexSection {
+function section(id: string, label: string, allRows: SettingsIndexRow[]): SettingsIndexSection {
+  const rows = allRows.filter((row) => isRouteAllowed(appMode.value, (row.to as { name?: string }).name));
   return { id, label, rows, foldedSummary: foldSummary(rows.filter((row) => !row.task).map((row) => row.summary)) };
 }
 
@@ -166,6 +169,6 @@ export function useSettingsIndexSections() {
           to: { name: "settings-node" },
         },
       ]),
-    ];
+    ].filter((entry) => entry.rows.length > 0);
   });
 }

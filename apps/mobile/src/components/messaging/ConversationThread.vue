@@ -34,6 +34,8 @@ const props = defineProps<{
   localPropagation?: Record<string, LocalPropagationRecord>;
   chatDisabled?: boolean;
   chatDisabledReason?: string;
+  /** Essential mode: no team, EAM status or map to link to. */
+  essential?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -280,8 +282,8 @@ watch(
           </div>
           <div class="target-copy">
             <h2 class="thread-title">{{ displayName || destinationHex || "Select a conversation" }}</h2>
-            <p class="target-team">{{ visibleTargetTeam }}</p>
-            <div class="target-status-block">
+            <p v-if="!essential" class="target-team">{{ visibleTargetTeam }}</p>
+            <div v-if="!essential" class="target-status-block">
               <p class="target-label">Status</p>
               <RouterLink
                 v-if="targetEamHref"
@@ -366,7 +368,7 @@ watch(
             </template>
           </p>
           <a
-            v-if="isSosMessage(message) && sosMapTarget(message)"
+            v-if="!essential && isSosMessage(message) && sosMapTarget(message)"
             :href="sosMapHref(message)"
             class="sos-map-link"
             @click.prevent="openSosOnMap(message)"

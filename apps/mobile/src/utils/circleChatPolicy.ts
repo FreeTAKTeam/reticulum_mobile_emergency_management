@@ -20,13 +20,16 @@ export function chatPolicyReason(
   destination: string,
   savedPeer?: SavedPeer,
   hubIdentityHash = "",
+  essential = false,
 ): string {
   if (saverActive) {
     return "Power saver pauses ordinary chat and retry. SOS and permitted location updates remain available.";
   }
   // The configured hub is never a saved peer, but its chats must stay answerable.
   if (destination && savedPeer?.circleTier !== "inner" && !normalizedValuesMatch(destination, hubIdentityHash)) {
-    return "Chat and exact location require a saved Inner Circle peer. Change this peer's tier in Peers.";
+    return essential
+      ? "Add this peer in Peers to chat with them."
+      : "Chat and exact location require a saved Inner Circle peer. Change this peer's tier in Peers.";
   }
   return "";
 }

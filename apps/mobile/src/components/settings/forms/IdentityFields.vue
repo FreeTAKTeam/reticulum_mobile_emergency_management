@@ -8,6 +8,8 @@ const props = defineProps<{
   draft: IdentityDraft;
   errorField?: SettingsSaveField;
   validationError?: string;
+  /** Essential mode has no household: the runtime fills its defaults. */
+  hideHousehold?: boolean;
 }>();
 const invalid = (field: SettingsSaveField): boolean => props.errorField === field;
 </script>
@@ -27,6 +29,7 @@ const invalid = (field: SettingsSaveField): boolean => props.errorField === fiel
         />
         <small v-if="validationError" class="field-error" role="alert">{{ validationError }}</small>
       </div>
+      <template v-if="!hideHousehold">
       <div class="wide settings-field">
         <label for="settings-household-name">Household name</label>
         <input
@@ -67,6 +70,7 @@ const invalid = (field: SettingsSaveField): boolean => props.errorField === fiel
         />
         <small id="settings-role-badges-hint" :class="{ 'field-error': invalid('roleBadges') }">Up to five. Public in community status.</small>
       </div>
+      </template>
     </div>
   </section>
 </template>

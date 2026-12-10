@@ -4,7 +4,9 @@ import { Capacitor } from "@capacitor/core";
 import { computed, onMounted, onUnmounted, shallowRef, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
-import { footerItems, iconPaths } from "./components/appNavigation";
+import { iconPaths, navigationFor } from "./components/appNavigation";
+import { appMode } from "./composables/useAppMode";
+import { homePathFor } from "./utils/appMode";
 import logoUrl from "./assets/rem-logo.png";
 import AppToolsMenu from "./components/AppToolsMenu.vue";
 import SplashScreen from "./components/SplashScreen.vue";
@@ -303,6 +305,7 @@ const moreRouteNames = new Set([
 ]);
 
 const moreActive = computed(() => menuOpen.value || moreRouteNames.has(String(route.name ?? "")) || route.path.startsWith("/settings/"));
+const navigation = computed(() => navigationFor(appMode.value));
 const setupActive = computed(() => route.name === "setup");
 
 function toggleMenu(): void {
@@ -325,13 +328,14 @@ async function handleAndroidBackButton(event: BackButtonListenerEvent): Promise<
   const action = resolveAndroidRouteBackAction({
     canGoBack: event.canGoBack,
     currentPath: route.path,
+    homePath: homePathFor(appMode.value),
   });
   if (action === "back") {
     router.back();
     return;
   }
   if (action === "dashboard") {
-    await router.replace("/dashboard");
+    await router.replace(homePathFor(appMode.value));
   }
 }
 
@@ -394,6 +398,7 @@ onUnmounted(() => {
 
       <AppToolsMenu
         v-if="!setupActive"
+        :items="navigation.menu"
         :open="menuOpen"
         :current-path="route.path"
         :stop-node="nodeStore.stopNode"
@@ -402,7 +407,7 @@ onUnmounted(() => {
 
       <nav v-if="!setupActive" class="tabs" aria-label="Primary navigation">
         <RouterLink
-          v-for="tab in footerItems"
+          v-for="tab in navigation.footer"
           :key="tab.path"
           :to="tab.path"
           class="tab"

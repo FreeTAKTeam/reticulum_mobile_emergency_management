@@ -1,7 +1,9 @@
 import { computed, reactive, shallowRef, watch } from "vue";
 import { useRouter } from "vue-router";
+import { YELLOW_TEAM_UID } from "@reticulum/node-client";
 
 import {
+  essentialSettingsPatch,
   identitySlice,
   locationSlice,
   networkSlice,
@@ -10,6 +12,7 @@ import {
 } from "../utils/settingsFormSlices";
 import { SETTINGS_PAGE_COPY } from "../utils/settingsPageCopy";
 import { readSosDraft, sosSettingsForSave } from "./sosFormDraft";
+import { appMode, setAppMode } from "./useAppMode";
 import { checkSetupPermissions, requestLocationPermission } from "../services/setupPermissions";
 import { useNodeStore } from "../stores/nodeStore";
 import { useSosStore } from "../stores/sosStore";
@@ -22,8 +25,9 @@ import {
   sosSummary,
 } from "../utils/settingsIndexSummaries";
 import { describeSettingsSaveError, type SettingsSaveField } from "../utils/settingsSaveErrors";
-import { markSetupWizardCompleted, markSetupWizardOpened } from "../utils/setupWizardState";
-import { SETUP_STEPS, type SetupWizardStepId } from "./setupWizardConfig";
+import { homePathFor, type AppMode } from "../utils/appMode";
+import { hasCompletedSetupWizard, markSetupWizardCompleted, markSetupWizardOpened } from "../utils/setupWizardState";
+import { setupStepsFor, type SetupWizardStepId } from "./setupWizardConfig";
 
 export type { SetupWizardStep, SetupWizardStepId } from "./setupWizardConfig";
 
@@ -71,8 +75,17 @@ export function useSetupWizard() {
   followStore(location, () => locationSlice.read(nodeStore.settings, ""));
   followStore(sos, () => readSosDraft(sosStore.settings));
 
-  const steps = SETUP_STEPS;
-  const activeStep = computed(() => steps[activeIndex.value]);
+  // New installs start in Essential; re-running setup keeps the current mode.
+  const firstRun = !hasCompletedSetupWizard();
+  const mode = shallowRef<AppMode>(firstRun ? "essential" : appMode.value);
+  const essential = computed(() => mode.value === "essential");
+  const steps = computed(() => setupStepsFor(mode.value));
+  const activeStep = computed(() => steps.value[activeIndex.value]);
+  // SOS is half of what Essential offers, so a first run starts with it switched on.
+  watch(mode, (next) => {
+    if (!firstRun) return;
+    Object.assign(sos, readSosDraft(sosStore.settings), next === "essential" ? { enabled: true, floatingButton: true } : {});
+  }, { immediate: true });
 
   const stepErrors = computed<Partial<Record<SetupWizardStepId, string>>>(() => ({
     identity: identitySlice.validate?.(identity),
@@ -82,7 +95,21 @@ export function useSetupWizard() {
   const activeStepError = computed(() => stepErrors.value[activeStep.value.id]);
   const canGoNext = computed(() => !activeStepError.value);
 
-  const reviewRows = computed(() => [
+  const sosReviewRow = computed(() => ({
+    label: SETTINGS_PAGE_COPY.sos.title,
+    value: sosSummary(sos.enabled, {
+      shake: sos.triggerShake,
+      powerButton: sos.triggerPowerButton,
+      floatingButton: sos.floatingButton,
+    }),
+  }));
+  const reviewRows = computed(() => (essential.value ? [
+    { label: "Mode", value: "Essential · chat, SOS and peers" },
+    { label: SETTINGS_PAGE_COPY.identity.title, value: identitySummary(identity.displayName, "") },
+    { label: SETTINGS_PAGE_COPY.network.title, value: "R3AKT Server · TCP only" },
+    sosReviewRow.value,
+  ] : [
+    { label: "Mode", value: "Full" },
     { label: SETTINGS_PAGE_COPY.identity.title, value: identitySummary(identity.displayName, identity.householdName) },
     {
       label: SETTINGS_PAGE_COPY.network.title,
@@ -99,15 +126,8 @@ export function useSetupWizard() {
       label: SETTINGS_PAGE_COPY.location.title,
       value: location.enabled ? `Every ${location.publishIntervalSeconds} s` : "Off",
     },
-    {
-      label: SETTINGS_PAGE_COPY.sos.title,
-      value: sosSummary(sos.enabled, {
-        shake: sos.triggerShake,
-        powerButton: sos.triggerPowerButton,
-        floatingButton: sos.floatingButton,
-      }),
-    },
-  ]);
+    sosReviewRow.value,
+  ]));
 
   // Turning SOS on during setup also offers the floating SOS button, as setup always did.
   watch(() => sos.enabled, (enabled) => {
@@ -122,7 +142,7 @@ export function useSetupWizard() {
   }
 
   function goTo(id: SetupWizardStepId): void {
-    activeIndex.value = Math.max(0, steps.findIndex((step) => step.id === id));
+    activeIndex.value = Math.max(0, steps.value.findIndex((step) => step.id === id));
   }
 
   function next(): void {
@@ -132,7 +152,7 @@ export function useSetupWizard() {
     }
     feedback.value = "";
     pairingRnode.value = false;
-    activeIndex.value = Math.min(activeIndex.value + 1, steps.length - 1);
+    activeIndex.value = Math.min(activeIndex.value + 1, steps.value.length - 1);
   }
 
   function back(): void {
@@ -145,17 +165,24 @@ export function useSetupWizard() {
   }
 
   function firstInvalidStep(): SetupWizardStepId | undefined {
-    return steps.find((step) => stepErrors.value[step.id])?.id;
+    return steps.value.find((step) => stepErrors.value[step.id])?.id;
   }
 
   async function saveAll(): Promise<void> {
     const current = nodeStore.settings;
     const identityPatch = identitySlice.patch(identity, current);
     const community = identityPatch.community ?? current.community;
+    if (essential.value && current.teams.activeTeamUid !== YELLOW_TEAM_UID) {
+      await nodeStore.setActiveTeam(YELLOW_TEAM_UID);
+    }
     await nodeStore.updateSettings({
-      ...networkSlice.patch(network, current),
-      ...routingSlice.patch(routing, current),
-      ...locationSlice.patch(location, current),
+      ...(essential.value
+        ? essentialSettingsPatch(current, Object.keys(nodeStore.savedByDestination))
+        : {
+            ...networkSlice.patch(network, current),
+            ...routingSlice.patch(routing, current),
+            ...locationSlice.patch(location, current),
+          }),
       ...identityPatch,
       community: {
         ...community,
@@ -163,7 +190,9 @@ export function useSetupWizard() {
       },
     });
     await sosStore.saveSettings(sosSettingsForSave(sos, sosStore.settings));
-    if (location.enabled && (await checkSetupPermissions()).location !== "granted") {
+    // Essential has no location sharing, but an SOS still carries a position if allowed.
+    const wantsLocation = essential.value ? sos.enabled && sos.includeLocation : location.enabled;
+    if (wantsLocation && (await checkSetupPermissions()).location !== "granted") {
       await requestLocationPermission();
     }
   }
@@ -183,9 +212,10 @@ export function useSetupWizard() {
     errorField.value = undefined;
     try {
       await saveAll();
+      setAppMode(mode.value);
       markSetupWizardCompleted();
       await nodeStore.startNode();
-      await router.replace("/dashboard");
+      await router.replace(homePathFor(mode.value));
     } catch (error: unknown) {
       const failure = describeSettingsSaveError(error);
       feedback.value = failure.message;
@@ -209,6 +239,7 @@ export function useSetupWizard() {
     finish,
     identity,
     location,
+    mode,
     network,
     next,
     open,

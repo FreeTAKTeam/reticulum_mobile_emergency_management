@@ -1,4 +1,4 @@
-import type { PreferredMapLayer, RnodeConnectionMode } from "@reticulum/node-client";
+import { YELLOW_TEAM_UID, type PreferredMapLayer, type RnodeConnectionMode } from "@reticulum/node-client";
 
 import type { NodeUiSettings } from "../types/domain";
 import { householdIdFromDestination } from "./communityStatus";
@@ -9,6 +9,7 @@ import {
   isRnodeFrequencyHz,
   normalizeRnodeSettings,
 } from "./rnodeProfiles";
+import { DEFAULT_TCP_COMMUNITY_ENDPOINT } from "./tcpCommunityServers";
 
 /** One Settings page's slice of the node settings: how to draft it and what to save. */
 export interface NodeSettingsSlice<D extends object> {
@@ -227,3 +228,31 @@ export const powerSlice: NodeSettingsSlice<PowerDraft> = {
   read: (settings) => ({ ...settings.power }),
   patch: (draft) => ({ power: { enabled: draft.enabled, thresholdPercent: draft.thresholdPercent } }),
 };
+
+/**
+ * Settings Essential mode forces: R3AKT Server over TCP only, no LoRa, no hub, no
+ * relaying, no location sharing. Every saved peer joins the default team, because the
+ * runtime only allows chat and offline SOS delivery to local team members.
+ */
+export function essentialSettingsPatch(
+  settings: NodeUiSettings,
+  savedDestinations: readonly string[],
+): Partial<NodeUiSettings> {
+  const yellowMembers = settings.teams.localTeams.find((team) => team.teamUid === YELLOW_TEAM_UID)?.memberDestinations ?? [];
+  return {
+    tcpClients: [DEFAULT_TCP_COMMUNITY_ENDPOINT],
+    transportNodeEnabled: false,
+    rnode: { ...settings.rnode, enabled: false },
+    hub: { ...settings.hub, mode: "Autonomous" },
+    telemetry: { ...settings.telemetry, enabled: false },
+    teams: {
+      ...settings.teams,
+      activeTeamUid: YELLOW_TEAM_UID,
+      localTeams: [
+        { teamUid: YELLOW_TEAM_UID, memberDestinations: [...new Set([...yellowMembers, ...savedDestinations.map((entry) => entry.toLowerCase())])] },
+        ...settings.teams.localTeams.filter((team) => team.teamUid !== YELLOW_TEAM_UID),
+      ],
+      localTeamsInitialized: true,
+    },
+  };
+}

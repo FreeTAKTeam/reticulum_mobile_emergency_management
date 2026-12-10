@@ -3,8 +3,27 @@ import { expect, test } from "vitest";
 
 import { readSosDraft, sosSettingsForSave, sosSettingsWithoutPin } from "../composables/sosFormDraft";
 import { cloneDefaultSettings } from "../stores/nodeSettingsModel";
-import { identitySlice, locationSlice, networkSlice, normalizedTcpClients, routingSlice } from "./settingsFormSlices";
+import { essentialSettingsPatch, identitySlice, locationSlice, networkSlice, normalizedTcpClients, routingSlice } from "./settingsFormSlices";
+import { DEFAULT_TCP_COMMUNITY_ENDPOINT } from "./tcpCommunityServers";
 import { SETTINGS_PAGE_COPY } from "./settingsPageCopy";
+
+test("Essential mode forces TCP to the R3AKT server and puts every saved peer in the default team", () => {
+  const settings = cloneDefaultSettings();
+  const yellow = settings.teams.activeTeamUid;
+  settings.tcpClients = ["mesh.example.org:5151"];
+  settings.rnode.enabled = true;
+  settings.hub.mode = "Connected";
+  settings.telemetry.enabled = true;
+  settings.teams = { ...settings.teams, activeTeamUid: "other", localTeams: [{ teamUid: "other", memberDestinations: ["aa"] }] };
+  const patch = essentialSettingsPatch(settings, ["BB", "cc"]);
+  expect(patch.tcpClients).toEqual([DEFAULT_TCP_COMMUNITY_ENDPOINT]);
+  expect([patch.rnode?.enabled, patch.hub?.mode, patch.telemetry?.enabled, patch.transportNodeEnabled]).toEqual([false, "Autonomous", false, false]);
+  expect(patch.teams?.activeTeamUid).toBe(yellow);
+  expect(patch.teams?.localTeams).toEqual([
+    { teamUid: yellow, memberDestinations: ["bb", "cc"] },
+    { teamUid: "other", memberDestinations: ["aa"] },
+  ]);
+});
 
 test("normalizedTcpClients trims, drops blanks and de-duplicates", () => {
   expect(normalizedTcpClients([" a:4242 ", "", "a:4242", "b:4242"])).toEqual(["a:4242", "b:4242"]);

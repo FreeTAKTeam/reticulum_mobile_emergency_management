@@ -27,3 +27,10 @@ export const SETUP_STEPS: SetupWizardStep[] = [
   { id: "sos", label: "SOS" },
   { id: "review", label: "Review" },
 ];
+
+/** Essential mode asks only for a call sign and SOS; the rest is fixed (see essentialSettingsPatch). */
+const ESSENTIAL_STEP_IDS: ReadonlySet<SetupWizardStepId> = new Set(["welcome", "identity", "sos", "review"]);
+
+export function setupStepsFor(mode: "full" | "essential"): SetupWizardStep[] {
+  return mode === "essential" ? SETUP_STEPS.filter((step) => ESSENTIAL_STEP_IDS.has(step.id)) : SETUP_STEPS;
+}

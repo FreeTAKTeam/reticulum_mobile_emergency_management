@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import type { AppMode } from "../../utils/appMode";
+
 defineProps<{ logoUrl: string }>();
+const mode = defineModel<AppMode>("mode", { required: true });
 </script>
 
 <template>
@@ -8,23 +11,36 @@ defineProps<{ logoUrl: string }>();
     <p class="eyebrow">Initial setup</p>
     <h1>Reticulum Emergency Manager</h1>
     <p class="intro-copy">Configure REM to get mission ready.</p>
+    <fieldset class="mode-choice">
+      <legend>Choose how much of REM you want</legend>
+      <label :class="{ selected: mode === 'essential' }">
+        <input v-model="mode" type="radio" name="setup-mode" value="essential" data-testid="setup-mode-essential" />
+        <span><strong>Essential</strong><small>Chat, SOS and peers over the R3AKT server. Nothing else to set up.</small></span>
+      </label>
+      <label :class="{ selected: mode === 'full' }">
+        <input v-model="mode" type="radio" name="setup-mode" value="full" data-testid="setup-mode-full" />
+        <span><strong>Full</strong><small>Everything: map, events, checklists, teams, LoRa radios and hubs.</small></span>
+      </label>
+    </fieldset>
     <div class="mission-list">
       <div class="mission-row">
         <span class="row-icon">ID</span>
-        <div><strong>Identity</strong><small>Set your call sign and household.</small></div>
+        <div><strong>Identity</strong><small>{{ mode === "essential" ? "Set your call sign." : "Set your call sign and household." }}</small></div>
       </div>
-      <div class="mission-row">
-        <span class="row-icon">NET</span>
-        <div><strong>Network</strong><small>Choose TCP servers and, optionally, an RNode LoRa radio.</small></div>
-      </div>
-      <div class="mission-row">
-        <span class="row-icon">HUB</span>
-        <div><strong>Routing</strong><small>Optional. Stays Autonomous unless you use an RCH hub.</small></div>
-      </div>
-      <div class="mission-row">
-        <span class="row-icon">GPS</span>
-        <div><strong>Location sharing</strong><small>Choose whether to share your position and allow location access.</small></div>
-      </div>
+      <template v-if="mode === 'full'">
+        <div class="mission-row">
+          <span class="row-icon">NET</span>
+          <div><strong>Network</strong><small>Choose TCP servers and, optionally, an RNode LoRa radio.</small></div>
+        </div>
+        <div class="mission-row">
+          <span class="row-icon">HUB</span>
+          <div><strong>Routing</strong><small>Optional. Stays Autonomous unless you use an RCH hub.</small></div>
+        </div>
+        <div class="mission-row">
+          <span class="row-icon">GPS</span>
+          <div><strong>Location sharing</strong><small>Choose whether to share your position and allow location access.</small></div>
+        </div>
+      </template>
       <div class="mission-row danger-row">
         <span class="row-icon">SOS</span>
         <div><strong>SOS</strong><small>Set up emergency alerts and allow notifications.</small></div>
@@ -75,6 +91,47 @@ small {
 
 .intro-copy {
   margin: 0;
+}
+
+.mode-choice {
+  border: 0;
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.mode-choice legend {
+  color: #9cb3d6;
+  font-family: var(--font-body);
+  margin-bottom: 0.4rem;
+}
+
+.mode-choice label {
+  align-items: center;
+  background: rgb(5 20 44 / 58%);
+  border: 1px solid rgb(74 133 207 / 42%);
+  border-radius: 14px;
+  cursor: pointer;
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.6rem 0.78rem;
+  text-align: left;
+}
+
+.mode-choice label.selected {
+  border-color: #64beff;
+}
+
+.mode-choice span {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.mode-choice strong {
+  color: #def1ff;
+  font-family: var(--font-ui);
 }
 
 .mission-list {

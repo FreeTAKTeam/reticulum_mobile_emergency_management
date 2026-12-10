@@ -2,14 +2,15 @@
 import { ref } from "vue";
 import { RouterLink } from "vue-router";
 
-import { iconPaths, menuItems } from "./appNavigation";
+import { iconPaths, menuItems, type NavigationItem } from "./appNavigation";
 import { shutdownRem } from "../services/shutdownRem";
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  items?: NavigationItem[];
   open: boolean;
   currentPath: string;
   stopNode: () => Promise<void>;
-}>();
+}>(), { items: () => menuItems });
 const emit = defineEmits<{ close: [] }>();
 const pending = ref(false);
 const errorMessage = ref("");
@@ -67,7 +68,7 @@ async function requestShutdown(): Promise<void> {
 
     <div class="tools-grid">
       <RouterLink
-        v-for="item in menuItems"
+        v-for="item in items"
         :key="`menu-${item.path}`"
         :to="item.path"
         class="tool-tile"
