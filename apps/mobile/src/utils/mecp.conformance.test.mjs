@@ -38,7 +38,6 @@ const KNOWN_FAILURES = new Set([
   "duration MECP/2/R03 1h 30min",
   "duration MECP/2/R03 2 h",
   "message MECP/1/T05 ",
-  "message MECP/1/t05 x",
   "message MECP/1/T05 foo\nbar",
   "message MECP/1/T05 foo\u2028bar",
   "message MECP/1/T05 foo\fbar",

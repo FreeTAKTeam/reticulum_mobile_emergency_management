@@ -1,20 +1,20 @@
 # Development dependency security
 
-The root `package.json` temporarily overrides rimraf's glob dependency to
-14.0.3. This resolves GHSA-3g3m-2fjr-6pw4 (glob) and uses the compatible
-minimatch 11 line that resolves GHSA-g3hv-75wg-m249.
+rimraf 6.1.4 declares `glob ^14.0.3` itself, so the former root override of
+rimraf's glob dependency is gone: npm resolves a patched glob 14 / minimatch 11
+pair on its own. Do not pin minimatch 11 under glob 13: their internal matcher
+representations differ.
 
-This is a deliberate **cross-major compatibility override**, not an update
-within rimraf 6's declared `^13.0.3` range. Do not override minimatch 11 under
-glob 13: their internal matcher representations differ. Remove the override
-when a compatible rimraf / Capacitor release declares a patched dependency
-and the dependency audit and compatibility tests pass without it.
+The root `package.json` overrides `@capacitor/cli`'s `tar` dependency to
+`^8.0.2`. This is a deliberate **cross-major override**: every `@capacitor/cli`
+release up to 9.1.1 declares `tar ^7.5.3`, and tar has no patched 7.x release
+(the fixes start at 8.0.2). tar 8 needs Node >= 22, which is why CI runs
+Node 22. The CLI only calls `tar.extract({ file, cwd })` to unpack its own
+bundled templates (`cap add`, SPM setup). Remove the override when Capacitor
+CLI declares tar 8 itself.
 
-Capacitor CLI is a workspace-root development tool so npm applies the root
-override consistently. The mobile workspace's `npx cap` commands still
-resolve the root-installed CLI. Its version and the Capacitor runtime packages
-are unchanged by this fix. Keeping CLI only in the linked mobile workspace
-hits npm's workspace override issue (npm/cli#9514).
+Capacitor CLI is a workspace-root development tool. The mobile workspace's `npx cap` commands still
+resolve the root-installed CLI.
 
 Run `npm ci`, `npm ls @capacitor/cli rimraf glob minimatch`,
 `npm audit --audit-level=moderate`, and `npm run test:unit`. The dependency
@@ -28,5 +28,5 @@ propose a breaking Capacitor CLI downgrade.
 Primary references:
 - https://github.com/advisories/GHSA-3g3m-2fjr-6pw4
 - https://github.com/advisories/GHSA-g3hv-75wg-m249
-- https://github.com/isaacs/node-glob/blob/v14.0.3/changelog.md
-- https://github.com/npm/cli/issues/9514
+- https://github.com/isaacs/node-glob/blob/main/changelog.md
+- https://github.com/advisories/GHSA-qxr8-q827-836c

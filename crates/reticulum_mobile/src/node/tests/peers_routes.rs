@@ -300,11 +300,12 @@ async fn send_chat_message_is_received_by_peer() {
         "received LXMF chat should be persisted in the canonical peer thread"
     );
 
-    let forwarded = node_b.poll_plugin_relay(&relay_plugin, Some(relay_cursor), 16).unwrap();
-    assert!(forwarded["items"].as_array().unwrap().iter().any(|item|
+    wait_for_relay_item(&node_b, &relay_plugin, relay_cursor, "Chat text", |item| {
         item["kind"] == "text" && item["payload"]["text"] == body
             && item["source"] == node_a_status.lxmf_destination_hex
-            && item["payload"]["destinationHex"] == node_b_status.lxmf_destination_hex));
+            && item["payload"]["destinationHex"] == node_b_status.lxmf_destination_hex
+    })
+    .await;
     stop_node(node_a).await;
     stop_node(node_b).await;
     relay.shutdown().await;
