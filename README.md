@@ -13,7 +13,7 @@ It answers two urgent questions:
 
 REM is built around simple pages for team status, chat, checklists, map positions, peer discovery, and event logs. It can work directly with trusted peers over Reticulum mesh networking, and it can also use Reticulum Community Hub support when a team chooses that setup.
 
-The current Android source version is `1.9.1`. CI builds against Fabric
+The current Android source version is `1.9.2`. CI builds against Fabric
 (formerly LXMF-rs) at source revision
 `f7d3935ec45b7b28b89a7734d76d4e9fd1723dad` (`v0.17.0` plus 11 commits).
 Automated validation and the two-phone TCP matrix are release gates; the
