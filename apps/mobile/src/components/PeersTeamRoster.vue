@@ -6,6 +6,7 @@ import {
 } from "@phosphor-icons/vue";
 import { useRouter } from "vue-router";
 
+import { isEssentialMode } from "../composables/useAppMode";
 import { useTeamDirectory } from "../composables/useTeamDirectory";
 import { useEventsStore } from "../stores/eventsStore";
 import { notifyOperationalUpdate } from "../services/notifications";
@@ -113,14 +114,14 @@ async function openManageTeams(): Promise<void> {
   <section class="active-roster-panel">
     <header class="roster-header">
       <div>
-        <h2>Peers in {{ activeSection?.label || "Yellow" }}</h2>
+        <h2>{{ isEssentialMode ? "Saved peers" : `Peers in ${activeSection?.label || "Yellow"}` }}</h2>
         <p>
           {{ activeSection?.connected ?? 0 }} connected
           <span aria-hidden="true">·</span>
           {{ activeSection?.reachable ?? 0 }} reachable
         </p>
       </div>
-      <button type="button" class="manage-teams-button" @click="openManageTeams">
+      <button v-if="!isEssentialMode" type="button" class="manage-teams-button" @click="openManageTeams">
         Manage teams
       </button>
     </header>
@@ -151,7 +152,7 @@ async function openManageTeams(): Promise<void> {
             {{ connectionStatus(peer.destination) }}
           </span>
         </div>
-        <label class="tier-control">
+        <label v-if="!isEssentialMode" class="tier-control">
           <span class="sr-only">Circle access for {{ peer.displayName }}</span>
           <select :value="peer.circleTier" @change="updateTier(peer.destination, $event)">
             <option value="inner">Inner Circle</option>
@@ -167,7 +168,7 @@ async function openManageTeams(): Promise<void> {
           {{ connectedDestinations.has(peer.destination.toLowerCase()) ? "Disconnect" : "Connect" }}
         </button>
         <CommunityPeerSummary
-          v-if="communityFor(peer)"
+          v-if="!isEssentialMode && communityFor(peer)"
           class="peer-community"
           v-bind="communityFor(peer)"
           :tier="peer.circleTier"
@@ -175,7 +176,7 @@ async function openManageTeams(): Promise<void> {
       </article>
     </div>
     <p v-else class="empty-copy">
-      {{ searchText.trim() ? "No active-team peers match this search." : "No peers are assigned to the active team." }}
+      {{ searchText.trim() ? "No peers match this search." : isEssentialMode ? "No saved peers yet. Add one from Discovered." : "No peers are assigned to the active team." }}
     </p>
   </section>
 </template>

@@ -190,6 +190,10 @@
   margin: 0;
 }
 
+.peer-picker-empty a {
+  color: #64beff;
+}
+
 .thread-picker-select:disabled {
   cursor: default;
   opacity: 0.82;

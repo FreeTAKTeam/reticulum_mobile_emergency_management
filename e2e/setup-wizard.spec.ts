@@ -44,6 +44,7 @@ test("operators complete first-run setup and persist core choices", async ({ pag
 
   await gotoApp(page, "/setup");
 
+  await page.getByTestId("setup-mode-full").check();
   await page.getByRole("button", { name: "Start setup" }).click();
   await expect(page.getByRole("heading", { name: "Identity" })).toBeVisible();
   await expect(page.getByText("Step 2 of 7")).toBeVisible();
@@ -139,6 +140,7 @@ test("setup steps use the Settings validation", async ({ page }) => {
   await seedAppStorage(page, { setupWizardCompleted: false });
   await gotoApp(page, "/setup");
 
+  await page.getByTestId("setup-mode-full").check();
   await page.getByRole("button", { name: "Start setup" }).click();
   await page.getByLabel("Call sign").fill("   ");
   await expect(page.getByRole("alert")).toHaveText("Call sign is required.");

@@ -141,6 +141,7 @@ interface StorageSeed {
   settings?: SettingsSeed;
   savedPeers?: SavedPeerSeed[];
   setupWizardCompleted?: boolean;
+  appMode?: "full" | "essential";
 }
 
 export const defaultSettings: SettingsSeed = {
@@ -201,6 +202,9 @@ export async function seedAppStorage(page: Page, seed: StorageSeed = {}): Promis
         window.localStorage.setItem(keys.settings, JSON.stringify(payload.settings));
       }
 
+      if (payload.appMode) {
+        window.localStorage.setItem("reticulum.mobile.appMode.v1", payload.appMode);
+      }
       window.localStorage.setItem(
         keys.setupWizard,
         JSON.stringify({
@@ -221,6 +225,7 @@ export async function seedAppStorage(page: Page, seed: StorageSeed = {}): Promis
         settings: seed.settings,
         savedPeers: seed.savedPeers,
         setupWizardCompleted: seed.setupWizardCompleted ?? true,
+        appMode: seed.appMode,
       },
     },
   );

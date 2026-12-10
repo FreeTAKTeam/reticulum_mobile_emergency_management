@@ -1,11 +1,13 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+import { appMode } from "./composables/useAppMode";
 import { settingsRoutes } from "./settingsRoutes";
+import { homePathFor, isRouteAllowed } from "./utils/appMode";
 
 const routes = [
   {
     path: "/",
-    redirect: "/dashboard",
+    redirect: () => homePathFor(appMode.value),
   },
   {
     path: "/messages",
@@ -84,3 +86,6 @@ export const router = createRouter({
   history: createWebHistory(),
   routes,
 });
+
+// Essential mode: notification taps, old links and typed URLs to hidden screens land on chat.
+router.beforeEach((to) => (isRouteAllowed(appMode.value, to.name) ? true : homePathFor(appMode.value)));

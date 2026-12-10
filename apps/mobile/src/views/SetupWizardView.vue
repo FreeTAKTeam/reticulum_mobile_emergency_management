@@ -21,10 +21,12 @@ import "./styles/settings-pages.css";
 
 const wizard = useSetupWizard();
 const stepId = computed(() => wizard.activeStep.value.id);
-const REVIEW_COPY: SettingsPageCopy = {
+const REVIEW_COPY = computed<SettingsPageCopy>(() => ({
   title: "Review setup",
-  description: "Finish saves these choices and starts the node. Change any of them later in Settings.",
-};
+  description: wizard.mode.value === "essential"
+    ? "Finish saves these choices and starts the node. Essential connects only to the R3AKT server and turns off LoRa, hubs and location sharing. Run setup again from Settings to switch to Full."
+    : "Finish saves these choices and starts the node. Change any of them later in Settings.",
+}));
 const heading = computed<SettingsPageCopy>(() => {
   switch (stepId.value) {
     case "identity":
@@ -38,7 +40,7 @@ const heading = computed<SettingsPageCopy>(() => {
     case "sos":
       return SETTINGS_PAGE_COPY.sos;
     default:
-      return REVIEW_COPY;
+      return REVIEW_COPY.value;
   }
 });
 onMounted(() => { wizard.open(); });
@@ -64,12 +66,12 @@ onMounted(() => { wizard.open(); });
           <p class="band-label">Setup Wizard</p>
           <span class="band-underline"></span>
         </div>
-        <span class="band-step">Step {{ wizard.activeIndex.value + 1 }} of {{ wizard.steps.length }}</span>
+        <span class="band-step">Step {{ wizard.activeIndex.value + 1 }} of {{ wizard.steps.value.length }}</span>
       </div>
-      <WizardProgress :steps="wizard.steps" :active-index="wizard.activeIndex.value" />
+      <WizardProgress :steps="wizard.steps.value" :active-index="wizard.activeIndex.value" />
 
       <article class="wizard-panel" :class="`step-${stepId}`">
-        <SetupWelcomeStep v-if="stepId === 'welcome'" :logo-url="logoUrl" />
+        <SetupWelcomeStep v-if="stepId === 'welcome'" v-model:mode="wizard.mode.value" :logo-url="logoUrl" />
 
         <section v-else class="wizard-section">
           <div class="section-heading">
@@ -82,6 +84,7 @@ onMounted(() => { wizard.open(); });
             <IdentityFields
               v-if="stepId === 'identity'"
               :draft="wizard.identity"
+              :hide-household="wizard.mode.value === 'essential'"
               :error-field="wizard.errorField.value"
               :validation-error="wizard.activeStepError.value"
             />

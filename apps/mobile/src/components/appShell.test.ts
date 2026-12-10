@@ -4,7 +4,8 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { renderToString } from "vue/server-renderer";
 
 import AppToolsMenu from "./AppToolsMenu.vue";
-import { footerItems, iconPaths, menuItems } from "./appNavigation";
+import { footerItems, iconPaths, menuItems, navigationFor } from "./appNavigation";
+import { isRouteAllowed } from "../utils/appMode";
 
 // router.ts builds a browser history at import time; node has no window.
 vi.mock("vue-router", async (importOriginal) => {
@@ -17,6 +18,19 @@ test("every footer and menu entry resolves to a registered route", async () => {
   for (const item of [...footerItems, ...menuItems]) {
     expect(router.resolve(item.path).matched.length, item.path).toBeGreaterThan(0);
   }
+});
+
+test("Essential navigation only offers routes Essential mode can open", async () => {
+  const { router } = await import("../router");
+  const { footer, menu } = navigationFor("essential");
+  expect(footer.map((item) => item.path)).toEqual(["/inbox", "/peers"]);
+  expect(menu.map((item) => item.path)).toEqual(["/inbox", "/peers", "/settings"]);
+  for (const item of [...footer, ...menu]) {
+    expect(isRouteAllowed("essential", router.resolve(item.path).name), item.path).toBe(true);
+  }
+  expect(isRouteAllowed("essential", "dashboard")).toBe(false);
+  expect(isRouteAllowed("essential", "manage-teams")).toBe(false);
+  expect(isRouteAllowed("full", "dashboard")).toBe(true);
 });
 
 test("every navigation icon has drawable paths", () => {

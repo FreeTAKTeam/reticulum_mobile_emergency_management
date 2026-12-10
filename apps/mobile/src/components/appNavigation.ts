@@ -34,6 +34,19 @@ export const menuItems: NavigationItem[] = [
   { path: "/settings", label: "Settings", icon: "settings" },
 ];
 
+const essentialFooterItems: NavigationItem[] = [
+  { path: "/inbox", label: "Chat", icon: "chat" },
+  { path: "/peers", label: "Peers", icon: "peers" },
+];
+const ESSENTIAL_MENU_PATHS = new Set(["/inbox", "/peers", "/settings"]);
+
+/** Essential mode shows chat and peers only; see utils/appMode.ts for the route allowlist. */
+export function navigationFor(mode: "full" | "essential"): { footer: NavigationItem[]; menu: NavigationItem[] } {
+  return mode === "essential"
+    ? { footer: essentialFooterItems, menu: menuItems.filter((item) => ESSENTIAL_MENU_PATHS.has(item.path)) }
+    : { footer: footerItems, menu: menuItems };
+}
+
 export const iconPaths: Record<AppIcon, string[]> = {
   library: [
     "M5 4.5h4v15H5z",

@@ -1041,3 +1041,26 @@ See [the plugin contract and limits](../plugins/gotenna/README.md).
 
 Browser operational projection cache policy and plugin hardening are documented in
 [Local cache and plugin hardening](security-hardening.md).
+
+## Essential mode
+
+The setup wizard offers **Essential** or **Full**. Essential is a UI preference
+(`reticulum.mobile.appMode.v1` in localStorage, `apps/mobile/src/utils/appMode.ts`); the
+runtime, the APK and the wire formats are the same. It is unrelated to the `rem-light.apk`
+packaging, which only leaves out the bundled plugin installers.
+
+- **Screens:** chat (home), Peers, and the Identity, SOS, Battery saver, Node and About
+  settings pages. A router guard sends every other route to chat, so notification taps and
+  old links cannot open a hidden screen.
+- **Settings forced when the wizard finishes** (`essentialSettingsPatch`): the R3AKT Server
+  as the only TCP client, RNode off, hub mode Autonomous, transport relaying off, location
+  sharing off, active team Yellow.
+- **Teams and household are hidden, not removed.** The runtime derives a saved peer's
+  Inner Circle tier from local team membership and uses that for chat policy and offline SOS
+  delivery, so every saved peer stays in the default (Yellow) team. Household defaults are
+  filled by the runtime.
+- **Data it does not show** (events, checklists, EAM, telemetry, markers) is still received
+  and stored, so switching to Full later shows it. Their in-app notifications are skipped;
+  native Android notifications for them are not.
+- **Switching modes:** Settings → Run setup wizard again. Choosing Essential on an existing
+  install replaces custom TCP servers and turns off LoRa, hub routing and location sharing.

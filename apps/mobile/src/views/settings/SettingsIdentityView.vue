@@ -9,6 +9,7 @@ import IdentityFields from "../../components/settings/forms/IdentityFields.vue";
 import { identitySlice } from "../../utils/settingsFormSlices";
 import { SETTINGS_PAGE_COPY } from "../../utils/settingsPageCopy";
 import { useNodeSettingsForm } from "../../components/settings/useNodeSettingsForm";
+import { isEssentialMode } from "../../composables/useAppMode";
 import { useNodeStore } from "../../stores/nodeStore";
 
 const nodeStore = useNodeStore();
@@ -31,6 +32,7 @@ async function copyAppHash(): Promise<void> {
   <SettingsPage :title="SETTINGS_PAGE_COPY.identity.title" :description="SETTINGS_PAGE_COPY.identity.description">
     <IdentityFields
       :draft="draft"
+      :hide-household="isEssentialMode"
       :error-field="form.errorField.value"
       :validation-error="form.validationError.value"
     />

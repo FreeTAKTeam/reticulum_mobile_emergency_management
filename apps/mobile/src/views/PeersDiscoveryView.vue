@@ -12,6 +12,7 @@ import { YELLOW_TEAM_UID } from "@reticulum/node-client";
 
 import ListWindowControls from "../components/ListWindowControls.vue";
 import PeersTeamRoster from "../components/PeersTeamRoster.vue";
+import { isEssentialMode } from "../composables/useAppMode";
 import { useListWindow } from "../composables/useListWindow";
 import {
   teamColorHex,
@@ -204,7 +205,7 @@ async function openManageTeams(action?: "add"): Promise<void> {
   <section class="view">
     <header class="view-header">
       <div class="header-actions">
-        <details ref="teamMenu" class="active-team-menu">
+        <details v-if="!isEssentialMode" ref="teamMenu" class="active-team-menu">
           <summary aria-label="Active team">
             <span
               class="team-color-dot"
@@ -255,7 +256,7 @@ async function openManageTeams(action?: "add"): Promise<void> {
       <button type="button" class="tab-button" :class="{ active: activeTab === 'peers' }" @click="activeTab = 'peers'">
         <span>Peers</span><strong>{{ nodeStore.savedPeerCount }}</strong>
       </button>
-      <button type="button" class="tab-button" :class="{ active: activeTab === 'hub' }" @click="activeTab = 'hub'">
+      <button v-if="!isEssentialMode" type="button" class="tab-button" :class="{ active: activeTab === 'hub' }" @click="activeTab = 'hub'">
         <span>Hub</span><strong>{{ filteredHubPeers.length }}</strong>
       </button>
     </nav>
