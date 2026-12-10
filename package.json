@@ -31,8 +31,8 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "rimraf": {
-      "glob": "14.0.3"
+    "@capacitor/cli": {
+      "tar": "^8.0.2"
     }
   }
 }

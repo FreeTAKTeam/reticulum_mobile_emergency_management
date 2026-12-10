@@ -18,8 +18,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # Generic custody storage; R3AKT classification is pinned by Cargo.toml.
-  # Fabric (formerly LXMF-rs) v0.17.0.
-  LXMF_RS_REF: 99fc770e83ed56eec81a23d8b4b864fe2cfde80e
+  # Fabric (formerly LXMF-rs) main, 11 commits after v0.17.0: dalek 3.x for RUSTSEC-2026-0620.
+  LXMF_RS_REF: f7d3935ec45b7b28b89a7734d76d4e9fd1723dad
 
 jobs:
   web:
@@ -39,7 +39,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: rem/package-lock.json
 
@@ -73,7 +73,7 @@ jobs:
           path: rem
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: rem/package-lock.json
       - name: Install locked dependencies
@@ -99,7 +99,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: rem/package-lock.json
 
