@@ -26,7 +26,7 @@ jobs:
           ref: ${{ env.LXMF_RS_REF }}
       - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: rem/package-lock.json
       - uses: actions/setup-java@v5

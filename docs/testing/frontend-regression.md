@@ -97,4 +97,4 @@ architecture changes.
   `--repeat-each=2`). It passed in both full runs above.
 - **npm 11 install scripts:** npm 11 lists install scripts it does not run (`allow-scripts`),
   for example `esbuild` and `msgpackr-extract`. Builds and tests pass without them. CI uses
-  Node 20 / npm 10, which runs them.
+  Node 22 / npm 10, which runs them.

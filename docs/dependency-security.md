@@ -5,10 +5,13 @@ rimraf's glob dependency is gone: npm resolves a patched glob 14 / minimatch 11
 pair on its own. Do not pin minimatch 11 under glob 13: their internal matcher
 representations differ.
 
-`tar` (through `@capacitor/cli`, which declares `tar ^7.5.3` in every release
-up to 9.1.1) has no patched 7.x release: the fixes start at tar 8.0.2, which
-needs Node >= 22 while CI runs Node 20. `npm audit` reports it until Capacitor
-CLI moves to tar 8 or the project moves CI to Node 22 and overrides tar.
+The root `package.json` overrides `@capacitor/cli`'s `tar` dependency to
+`^8.0.2`. This is a deliberate **cross-major override**: every `@capacitor/cli`
+release up to 9.1.1 declares `tar ^7.5.3`, and tar has no patched 7.x release
+(the fixes start at 8.0.2). tar 8 needs Node >= 22, which is why CI runs
+Node 22. The CLI only calls `tar.extract({ file, cwd })` to unpack its own
+bundled templates (`cap add`, SPM setup). Remove the override when Capacitor
+CLI declares tar 8 itself.
 
 Capacitor CLI is a workspace-root development tool. The mobile workspace's `npx cap` commands still
 resolve the root-installed CLI.
