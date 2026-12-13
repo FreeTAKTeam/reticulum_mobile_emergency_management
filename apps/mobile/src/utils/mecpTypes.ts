@@ -57,7 +57,7 @@ export interface MecpDecodedExtras {
 
 export interface DecodedMecpCode {
   code: string;
-  category: MecpCategoryCode;
+  category: MecpCategoryCode | null;
   label: string;
   known: boolean;
 }
