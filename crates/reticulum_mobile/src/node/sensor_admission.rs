@@ -1,4 +1,8 @@
-/// Uses the current telemetry recipient/team policy for R3S ingress as well as retries.
+/// R3S ingress as `(allowed, relay)`. The connected hub relaying for the
+/// caller's active team is always admitted: local location sharing only
+/// governs what this device publishes, and RCH sends a relayed object's marker
+/// only until its first delivery, so dropping later fixes froze that marker
+/// (#341). Other sources must be current telemetry recipients.
 pub(crate) fn sensor_ingress_policy(
     store: &AppStateStore,
     status: &NodeStatus,
@@ -17,18 +21,21 @@ pub(crate) fn sensor_ingress_policy(
     ) {
         return Ok((false, false));
     }
-    if store
-        .get_app_settings()?
-        .is_none_or(|s| !s.telemetry.enabled)
-    {
-        return Ok((false, false));
-    }
     let relay = destination_is_configured_hub(source, Some(&fingerprint), peers, &saved)
         && matches!(
             effective_hub_mode(fingerprint.hub_mode, snapshot),
             HubMode::Connected {}
         )
         && snapshot.is_some_and(active_team_has_caller_membership);
+    if relay {
+        return Ok((true, true));
+    }
+    if store
+        .get_app_settings()?
+        .is_none_or(|s| !s.telemetry.enabled)
+    {
+        return Ok((false, false));
+    }
     let targets = merge_replication_target_sets(
         build_runtime_telemetry_destinations(
             status,
@@ -40,16 +47,15 @@ pub(crate) fn sensor_ingress_policy(
         )?,
         explicit_telemetry_targets(store, status, &saved)?,
     );
-    let allowed = relay
-        || targets.iter().any(|t| {
-            destination_matches_peer_set(
-                source,
-                std::slice::from_ref(&t.app_destination_hex),
-                &saved,
-                peers,
-            )
-        });
-    Ok((allowed, relay))
+    let allowed = targets.iter().any(|t| {
+        destination_matches_peer_set(
+            source,
+            std::slice::from_ref(&t.app_destination_hex),
+            &saved,
+            peers,
+        )
+    });
+    Ok((allowed, false))
 }
 
 fn sensor_targets(
