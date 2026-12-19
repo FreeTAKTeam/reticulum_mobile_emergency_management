@@ -113,8 +113,12 @@ impl Node {
         &self,
         request: ChecklistTemplateImportCsvRequest,
     ) -> Result<ChecklistTemplateRecord, NodeError> {
-        let inner = self.inner.lock().map_err(|error| crate::error_context::contextual_node_error(NodeError::InternalError {}, error))?;
-        inner.app_state.import_checklist_template_csv(&request)
+        let template = {
+            let inner = self.inner.lock().map_err(|error| crate::error_context::contextual_node_error(NodeError::InternalError {}, error))?;
+            inner.app_state.import_checklist_template_csv(&request)?
+        };
+        self.mirror_checklist_template_create(&template, None)?;
+        Ok(template)
     }
 
     pub fn create_checklist_from_template(

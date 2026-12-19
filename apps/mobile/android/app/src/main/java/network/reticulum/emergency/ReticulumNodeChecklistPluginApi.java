@@ -66,6 +66,46 @@ public abstract class ReticulumNodeChecklistPluginApi extends ReticulumNodeMapMa
     }
 
     @PluginMethod
+    public void updateChecklistTemplate(PluginCall call) {
+        final JSObject payload = new JSObject();
+        payload.put("templateUid", call.getString("templateUid", ""));
+        payload.put("name", call.getString("name"));
+        payload.put("description", call.getString("description"));
+        runStringServiceCall(
+            call,
+            "Failed to update checklist template.",
+            "Native checklist template JSON parse failed.",
+            service -> service.updateChecklistTemplateJson(payload.toString())
+        );
+    }
+
+    @PluginMethod
+    public void cloneChecklistTemplate(PluginCall call) {
+        final JSObject payload = new JSObject();
+        payload.put("sourceTemplateUid", call.getString("sourceTemplateUid", ""));
+        payload.put("name", call.getString("name", ""));
+        payload.put("description", call.getString("description"));
+        runStringServiceCall(
+            call,
+            "Failed to clone checklist template.",
+            "Native checklist template JSON parse failed.",
+            service -> service.cloneChecklistTemplateJson(payload.toString())
+        );
+    }
+
+    @PluginMethod
+    public void deleteChecklistTemplate(PluginCall call) {
+        final JSObject payload = new JSObject();
+        payload.put("templateUid", call.getString("templateUid", ""));
+        runStringServiceCall(
+            call,
+            "Failed to delete checklist template.",
+            "Native checklist template JSON parse failed.",
+            service -> service.deleteChecklistTemplateJson(payload.toString())
+        );
+    }
+
+    @PluginMethod
     public void createChecklistFromTemplate(PluginCall call) {
         final JSObject payload = new JSObject();
         payload.put("checklistUid", call.getString("checklistUid"));

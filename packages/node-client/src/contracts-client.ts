@@ -99,6 +99,9 @@ export interface ReticulumNodeClient extends MapMarkerClient, PluginMapSessionCl
     csvText: string;
     sourceFilename?: string;
   }): Promise<ChecklistTemplateRecord>;
+  updateChecklistTemplate(input: { templateUid: string; name?: string; description?: string }): Promise<ChecklistTemplateRecord>;
+  cloneChecklistTemplate(input: { sourceTemplateUid: string; name: string; description?: string }): Promise<ChecklistTemplateRecord>;
+  deleteChecklistTemplate(templateUid: string): Promise<void>;
   createChecklistFromTemplate(input: {
     checklistUid?: string;
     missionUid?: string;

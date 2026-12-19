@@ -71,6 +71,13 @@ async fn emit_received_payload(
                     source_hex.as_deref(),
                     fields_bytes.as_deref(),
                 );
+            let persisted_templates = !is_sos_message
+                && persist_received_checklist_template_answer(
+                    state,
+                    bus,
+                    source_hex.as_deref(),
+                    fields_bytes.as_deref(),
+                );
             let persisted_sensors = !is_sos_message
                 && persist_received_sensors(
                     state,
@@ -146,6 +153,7 @@ async fn emit_received_payload(
                         || persisted_marker
                         || persisted_picture
                         || persisted_library
+                        || persisted_templates
                         || persisted_sensors,
                 )
                 .await;

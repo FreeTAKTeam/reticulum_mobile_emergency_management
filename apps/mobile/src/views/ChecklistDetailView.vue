@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import ListWindowControls from "../components/ListWindowControls.vue";
+import { useChecklistTemplateActions } from "../composables/useChecklistTemplateActions";
 import { useChecklistDetail } from "../composables/useChecklistDetail";
 import { useListWindow } from "../composables/useListWindow";
 
 const {
+  checklistId,
   checklistDetail,
   checklistRecord,
   isTemplatePreview,
@@ -29,11 +31,49 @@ const {
   deleteTaskRow,
 } = useChecklistDetail();
 const taskWindow = useListWindow(visibleTasks);
+const {
+  templateMode,
+  draftName,
+  draftDescription,
+  templateError,
+  templatePending,
+  openTemplateForm,
+  saveTemplateForm,
+  removeTemplate,
+} = useChecklistTemplateActions(checklistId);
 </script>
 
 <template>
   <section class="view checklist-detail-view">
     <template v-if="checklistDetail && checklistRecord">
+      <section v-if="isTemplatePreview" class="detail-toolbar" aria-label="Template actions">
+        <button type="button" class="detail-pill" :disabled="templatePending" @click="openTemplateForm('edit')">
+          <span>Edit template</span>
+        </button>
+        <button type="button" class="detail-pill" :disabled="templatePending" @click="openTemplateForm('clone')">
+          <span>Clone</span>
+        </button>
+        <button type="button" class="detail-pill" :disabled="templatePending" @click="removeTemplate">
+          <span>Delete</span>
+        </button>
+      </section>
+      <form v-if="isTemplatePreview && templateMode !== 'idle'" class="template-form" @submit.prevent="saveTemplateForm">
+        <label>
+          <span>{{ templateMode === "edit" ? "Template name" : "Name of the copy" }}</span>
+          <input v-model="draftName" type="text" required maxlength="120" />
+        </label>
+        <label v-if="templateMode === 'edit'">
+          <span>Description</span>
+          <textarea v-model="draftDescription" rows="2" maxlength="500"></textarea>
+        </label>
+        <div class="template-form-actions">
+          <button type="submit" class="detail-pill detail-pill-primary" :disabled="templatePending || !draftName.trim()">
+            <span>{{ templateMode === "edit" ? "Save" : "Create copy" }}</span>
+          </button>
+          <button type="button" class="detail-pill" @click="templateMode = 'idle'"><span>Cancel</span></button>
+        </div>
+      </form>
+      <p v-if="templateError" class="template-error" role="alert">{{ templateError }}</p>
       <section v-if="!isTemplatePreview" class="detail-toolbar">
         <button
           v-if="shouldShowJoin"
@@ -285,3 +325,4 @@ const taskWindow = useListWindow(visibleTasks);
 <style scoped src="./ChecklistDetailHero.css"></style>
 <style scoped src="./ChecklistDetailTasks.css"></style>
 <style scoped src="./ChecklistDetailActions.css"></style>
+<style scoped src="./ChecklistDetailTemplateForm.css"></style>

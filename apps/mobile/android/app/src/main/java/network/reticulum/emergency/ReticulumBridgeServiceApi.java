@@ -167,6 +167,18 @@ public abstract class ReticulumBridgeServiceApi extends Service {
         return ReticulumBridge.importChecklistTemplateCsvJson(payloadJson);
     }
 
+    public String updateChecklistTemplateJson(String payloadJson) {
+        return ReticulumBridge.updateChecklistTemplateJson(payloadJson);
+    }
+
+    public String cloneChecklistTemplateJson(String payloadJson) {
+        return ReticulumBridge.cloneChecklistTemplateJson(payloadJson);
+    }
+
+    public String deleteChecklistTemplateJson(String payloadJson) {
+        return ReticulumBridge.deleteChecklistTemplateJson(payloadJson);
+    }
+
     public int createChecklistFromTemplateJson(String payloadJson) {
         return ReticulumBridge.createChecklistFromTemplateJson(payloadJson);
     }

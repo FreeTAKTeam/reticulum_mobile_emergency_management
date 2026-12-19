@@ -333,6 +333,7 @@ include!("node/map_marker_replication.rs");
 include!("node/marker_pictures.rs");
 include!("node/library.rs");
 include!("node/library_hub.rs");
+include!("node/checklist_template_workflows.rs");
 include!("node/plugin_map.rs");
 include!("node/plugin_relay.rs");
 include!("node/events_plugins_telemetry.rs");
