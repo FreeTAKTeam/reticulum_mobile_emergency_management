@@ -327,7 +327,7 @@ export function encodeMecpMessage(input: {
 export function decodeMecpMessage(input: string): DecodedMecpMessage {
   const raw = input.trim();
   const hasPrefix = raw.startsWith(MECP_PREFIX);
-  const isCompactWireBody = !hasPrefix && /^[A-Za-z]\d{2}(?:\s|$)/.test(raw);
+  const isCompactWireBody = !hasPrefix && /^[A-Za-z]\d{2}(?:\s|$)/.test(raw) && isMecpCategoryCode(raw.charAt(0));
   if (!hasPrefix && !isCompactWireBody) {
     return createInvalidDecodedMecpMessage(raw);
   }
@@ -355,17 +355,14 @@ export function decodeMecpMessage(input: string): DecodedMecpMessage {
   const codeDetails: DecodedMecpCode[] = [];
   const warnings: string[] = [];
   for (const code of codes) {
-    const categoryCandidate = code.charAt(0);
-    if (!isMecpCategoryCode(categoryCandidate)) {
-      return createInvalidDecodedMecpMessage(raw, [`Invalid MECP category "${categoryCandidate}".`]);
-    }
+    const category = code.charAt(0);
     const eventCode = findEventCode(code);
     if (!eventCode) {
       warnings.push(`Unknown MECP event code "${code}".`);
     }
     codeDetails.push({
       code,
-      category: categoryCandidate,
+      category: isMecpCategoryCode(category) ? category : null,
       label: eventCode ? eventCode.label : code,
       known: Boolean(eventCode),
     });

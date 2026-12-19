@@ -104,6 +104,17 @@ test("MECP decoding keeps the first valid callsign", () => {
   assert.equal(decodeMecpMessage("MECP/3/L20 ~ABCDEFGHIJKL").extras.callsign, "ABCDEFGHIJKL");
 });
 
+test("MECP decoding keeps a code with an unknown category", () => {
+  const decoded = decodeMecpMessage("MECP/3/Z99 hello");
+  assert.equal(decoded.valid, true);
+  assert.deepEqual(decoded.codes, ["Z99"]);
+  assert.equal(decoded.category, null);
+  assert.equal(decoded.details, "hello");
+  assert.deepEqual(decoded.warnings, ['Unknown MECP event code "Z99".']);
+  assert.deepEqual(decodeMecpMessage("MECP/1/M01 U04 rem needs help").codes, ["M01", "U04"]);
+  assert.equal(decodeMecpMessage("Z99 hello").valid, false);
+});
+
 test("MECP decoding ends the codes at a lowercase token", () => {
   assert.equal(decodeMecpMessage("MECP/1/t05 x").valid, false);
   const decoded = decodeMecpMessage("MECP/2/L01 r03 45min");
