@@ -229,6 +229,21 @@ export abstract class CapacitorProjectionClient {
     return toChecklistTemplateRecord(await this.plugin.importChecklistTemplateCsv(input));
   }
 
+  async updateChecklistTemplate(input: { templateUid: string; name?: string; description?: string }): Promise<ChecklistTemplateRecord> {
+    await this.ready();
+    return toChecklistTemplateRecord(await this.plugin.updateChecklistTemplate(input));
+  }
+
+  async cloneChecklistTemplate(input: { sourceTemplateUid: string; name: string; description?: string }): Promise<ChecklistTemplateRecord> {
+    await this.ready();
+    return toChecklistTemplateRecord(await this.plugin.cloneChecklistTemplate(input));
+  }
+
+  async deleteChecklistTemplate(templateUid: string): Promise<void> {
+    await this.ready();
+    await this.plugin.deleteChecklistTemplate({ templateUid });
+  }
+
   async createChecklistFromTemplate(input: {
     checklistUid?: string;
     missionUid?: string;

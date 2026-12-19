@@ -3,6 +3,7 @@ import type { BlockOnboardingDraft, BlockOnboardingImportRequest, BlockOnboardin
 import { DEFAULT_SOS_SETTINGS, DEFAULT_SOS_STATUS } from "./client-config-converters";
 import { cloneChecklistRecord, cloneChecklistTemplateRecord, createDefaultChecklistTemplates, createInMemoryChecklistTemplateFromCsv, type ChecklistCellInput, type ChecklistCreateInput, type ChecklistRowAddInput, type ChecklistRowDeleteInput, type ChecklistRowStyleInput, type ChecklistStatusInput, type ChecklistTemplateCsvInput, type ChecklistUpdateInput } from "./checklist-memory-templates";
 import { addInMemoryTaskRow, createInMemoryChecklistFromTemplate, deleteInMemoryTaskRow, emitChecklistInvalidations, findInMemoryChecklist, setInMemoryTaskCell, setInMemoryTaskRowStyle, setInMemoryTaskStatus, updateInMemoryChecklist } from "./checklist-memory-runtime";
+import { cloneInMemoryChecklistTemplate, deleteInMemoryChecklistTemplate, updateInMemoryChecklistTemplate, type ChecklistTemplateCloneInput, type ChecklistTemplateUpdateInput } from "./checklist-memory-template-workflows";
 import { emptyEamReadinessSummary } from "./projection-converters";
 import { emptyHouseholdSituation } from "./situation-converters";
 import { TypedEmitter } from "./typed-emitter";
@@ -152,6 +153,34 @@ export abstract class InMemoryProjectionClient {
     }
     emitChecklistInvalidations(this.emitter, template.uid, `${this.inMemoryPrefix}ChecklistTemplateImport`);
     return cloneChecklistTemplateRecord(template);
+  }
+
+  async updateChecklistTemplate(input: ChecklistTemplateUpdateInput): Promise<ChecklistTemplateRecord> {
+    const template = updateInMemoryChecklistTemplate(this.checklistTemplates, input);
+    this.emitTemplatesInvalidated("ChecklistTemplateUpdate");
+    return template;
+  }
+
+  async cloneChecklistTemplate(input: ChecklistTemplateCloneInput): Promise<ChecklistTemplateRecord> {
+    const template = cloneInMemoryChecklistTemplate(this.checklistTemplates, input);
+    this.emitTemplatesInvalidated("ChecklistTemplateClone");
+    return template;
+  }
+
+  async deleteChecklistTemplate(templateUid: string): Promise<void> {
+    deleteInMemoryChecklistTemplate(this.checklistTemplates, templateUid);
+    this.emitTemplatesInvalidated("ChecklistTemplateDelete");
+  }
+
+  private emitTemplatesInvalidated(reason: string): void {
+    const revision = Date.now();
+    this.emitter.emit("projectionInvalidated", {
+      scope: "Checklists",
+      key: "templates",
+      revision,
+      updatedAtMs: revision,
+      reason: `${this.inMemoryPrefix}${reason}`,
+    });
   }
 
   async createChecklistFromTemplate(input: ChecklistCreateInput): Promise<void> {

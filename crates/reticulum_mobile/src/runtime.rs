@@ -55,6 +55,7 @@ include!("runtime/command_tasks.rs");
 include!("runtime/command_queries.rs");
 include!("runtime/library_share.rs");
 include!("runtime/library_hub_receive.rs");
+include!("runtime/checklist_template_hub_receive.rs");
 
 #[expect(
     clippy::too_many_arguments,
@@ -374,6 +375,7 @@ mod tests {
     include!("runtime/tests/support.rs");
     include!("runtime/tests/checklist_clock.rs");
     include!("runtime/tests/checklist_sync_tracking.rs");
+    include!("runtime/tests/checklist_template_hub_answers.rs");
     include!("runtime/tests/checklist_clock_repair.rs");
     include!("runtime/tests/checklists_inbound_delete_marks_existing_checklist_de.rs");
     include!("runtime/tests/checklists_upload_snapshot_hydrates_hidden_placeholde.rs");

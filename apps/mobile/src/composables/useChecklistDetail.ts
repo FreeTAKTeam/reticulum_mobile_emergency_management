@@ -306,6 +306,7 @@ export function useChecklistDetail() {
   return {
     checklistDetail,
     checklistRecord,
+    checklistId,
     isTemplatePreview,
     shouldShowJoin,
     isMutating,

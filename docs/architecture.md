@@ -477,6 +477,14 @@ Incremental collaboration keeps using the specific task commands:
 
 Packet-sized `checklist.task.status.set` and `checklist.task.row.add` commands also carry no explicit id. Both sides derive one from the content (`st-{checklist}-{row}-{0|1}` and `ra-{checklist}-{row}`), so the receiver can acknowledge after persistence and the sender's retry and timeout tracking applies without growing the packet.
 
+Checklist templates (#170) are owned by the Rust runtime. From a template's detail view an operator can edit its name and description, clone it, or delete it; CSV import remains the way to create one.
+
+- Built-in templates are seeded again on every start, so they are read-only; clone one to change it. The native error is shown in the UI.
+- Every local edit bumps the template `version` and `updated_at`. A clone gets a new uid, `version` 1 and origin `EXISTING_TEMPLATE_CLONE`.
+- Template changes invalidate the `Checklists` projection with key `templates`; the checklist store then refreshes the template list.
+- With a configured RCH (not autonomous), each change is mirrored over the LXMF command channel (field 9 → field 10) with command ids prefixed `checklist-template-`: CSV import and clone send `checklist.template.create` carrying REM's uid (so REM and RCH share one id, and a clone also carries `source_template_uid`); edits send `checklist.template.update` with a `template_name`/`description` patch; deletes send `checklist.template.delete`. The local change stands even if the hub is unreachable or rejects it.
+- About 30 seconds after start, REM sends `checklist.template.list` to the hub once. Answers from the configured hub only are merged: the newer `updated_at` wins for name and description, hub-only templates are added with origin `RCH_TEMPLATE` and their columns (RCH templates have no tasks), and hub-origin templates missing from a full list are removed. Hub data never replaces a local template's tasks, and built-ins are never touched.
+
 Large checklist snapshots use the existing LXMF resource-capable delivery path rather than a separate transport, but they are compressed before being placed in resource content. Smaller task edits send only the changed data. Incoming checklist commands update the Rust aggregate, emit `Checklists` and `ChecklistDetail` invalidations, and Android posts inbound checklist notifications through the same service notification path used by other operational updates.
 
 ## Payloads And Transport

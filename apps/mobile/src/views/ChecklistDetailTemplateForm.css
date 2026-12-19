@@ -1,0 +1,32 @@
+.template-form {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+
+.template-form label {
+  display: grid;
+  gap: 0.25rem;
+  color: #9fd6ff;
+  font-size: 0.85rem;
+}
+
+.template-form input,
+.template-form textarea {
+  background: rgb(4 26 48 / 80%);
+  border: 1px solid rgb(73 173 255 / 45%);
+  border-radius: 0.6rem;
+  color: #e8f6ff;
+  font: inherit;
+  padding: 0.5rem 0.7rem;
+}
+
+.template-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.template-error {
+  color: #ff9b9b;
+  margin: 0 0 1rem;
+}

@@ -120,6 +120,9 @@ export interface ReticulumNodePlugin {
     csvText: string;
     sourceFilename?: string;
   }): Promise<Record<string, unknown>>;
+  updateChecklistTemplate(options: { templateUid: string; name?: string; description?: string }): Promise<Record<string, unknown>>;
+  cloneChecklistTemplate(options: { sourceTemplateUid: string; name: string; description?: string }): Promise<Record<string, unknown>>;
+  deleteChecklistTemplate(options: { templateUid: string }): Promise<Record<string, unknown>>;
   createChecklistFromTemplate(options: {
     checklistUid?: string;
     missionUid?: string;

@@ -269,7 +269,7 @@ export const useChecklistsStore = defineStore("checklists", () => {
 
   function handleProjectionInvalidation(event: ProjectionInvalidationEvent): void {
     if (event.scope === "Checklists") {
-      runDetachedStoreTask(nodeStore, "checklists", "list invalidation refresh", refreshLive);
+      runDetachedStoreTask(nodeStore, "checklists", "list invalidation refresh", event.key === "templates" ? refreshTemplates : refreshLive);
       return;
     }
     if (event.scope === "ChecklistDetail" && typeof event.key === "string" && event.key.trim()) {
