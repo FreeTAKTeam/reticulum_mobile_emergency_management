@@ -55,3 +55,29 @@ fn relayed_origin_fix_moves_marker_and_refreshes_marker_projection() {
     assert!(store.receive_sensor_frame(&hub, true, &older).unwrap().is_empty());
     assert_eq!(store.sensor_origin(&id).unwrap().unwrap().position.unwrap().fix_at_ms, now);
 }
+
+/// Issue #341: the connected hub's R3S frames are admitted while the user's own
+/// location sharing is off. RCH sends a relayed object's marker only until its
+/// first delivery, so dropping these fixes froze that marker on the map.
+#[test]
+fn hub_relayed_sensor_frames_are_admitted_with_location_sharing_off() {
+    let (node, _) = setup();
+    let hub = "ef".repeat(16);
+    let config =
+        super::tests::build_config_fingerprint_for_tests(HubMode::Connected {}, Some(&hub))
+            .to_config();
+    let status = super::tests::build_status_for_tests();
+    let mut directory = HubDirectorySnapshot::yellow_only(now_ms());
+    directory.schema_version = 1;
+    let store = node.inner.lock().unwrap().app_state.clone();
+    let mut settings = super::tests::build_app_settings();
+    settings.telemetry.enabled = false;
+    store.set_app_settings(&settings).unwrap();
+    let policy = |source: &str, snapshot: Option<&HubDirectorySnapshot>| {
+        sensor_ingress_policy(&store, &status, &config, &[], snapshot, source).unwrap()
+    };
+
+    assert_eq!(policy(&hub, Some(&directory)), (true, true));
+    assert_eq!(policy(&"12".repeat(16), Some(&directory)), (false, false));
+    assert_eq!(policy(&hub, None), (false, false));
+}
