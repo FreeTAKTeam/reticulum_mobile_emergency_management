@@ -395,3 +395,61 @@ fn prepare_uploaded_snapshot(
     normalize_checklist_record(&mut incoming);
     incoming
 }
+
+/// Task changes that arrived before the base snapshot were parked on a hidden
+/// placeholder (#271). The snapshot becomes the base and those changes are replayed on
+/// top of it when they are newer, instead of being dropped after they were acknowledged.
+fn rebase_deferred_placeholder(
+    placeholder: ChecklistRecord,
+    mut snapshot: ChecklistRecord,
+) -> ChecklistRecord {
+    for deferred in placeholder.tasks {
+        let base = snapshot
+            .tasks
+            .iter()
+            .position(|task| task.task_uid == deferred.task_uid)
+            .or_else(|| {
+                (deferred.number > 0)
+                    .then(|| snapshot.tasks.iter().position(|task| task.number == deferred.number))
+                    .flatten()
+            });
+        match base {
+            Some(index) => apply_deferred_task_change(&mut snapshot.tasks[index], deferred),
+            None => snapshot.tasks.push(deferred),
+        }
+    }
+    normalize_checklist_record(&mut snapshot);
+    snapshot
+}
+
+fn apply_deferred_task_change(base: &mut ChecklistTaskRecord, deferred: ChecklistTaskRecord) {
+    if deferred.deleted_at.is_some()
+        && timestamp_is_at_least(deferred.deleted_at.as_deref(), task_freshness_timestamp(base))
+    {
+        base.deleted_at = deferred.deleted_at;
+        return;
+    }
+    if !task_needs_row_metadata_hydration(&deferred) {
+        // A full row (row.add with metadata) is an ordinary task version.
+        let deferred = ChecklistTaskRecord { task_uid: base.task_uid.clone(), ..deferred };
+        *base = merge_uploaded_task_record(base.clone(), deferred);
+        return;
+    }
+    if timestamp_is_newer(deferred.updated_at.as_deref(), base.updated_at.as_deref()) {
+        // shortcut: a placeholder's Pending status is indistinguishable from an explicit
+        // untick, so only a deferred completion is replayed; carry an explicit status
+        // flag on placeholders if early unticks must survive too.
+        if matches!(deferred.user_status, ChecklistUserTaskStatus::Complete {}) {
+            base.user_status = deferred.user_status;
+            base.task_status = deferred.task_status;
+            base.completed_at = deferred.completed_at;
+            base.completed_by_team_member_rns_identity = deferred.completed_by_team_member_rns_identity;
+        }
+        if deferred.row_background_color.is_some() {
+            base.row_background_color = deferred.row_background_color;
+        }
+        base.line_break_enabled |= deferred.line_break_enabled;
+        base.updated_at = deferred.updated_at;
+    }
+    base.cells = merge_uploaded_cells(std::mem::take(&mut base.cells), deferred.cells);
+}
