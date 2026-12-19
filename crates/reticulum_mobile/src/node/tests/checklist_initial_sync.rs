@@ -73,6 +73,14 @@ async fn template_checklist_syncs_full_snapshot_and_is_synced_only_after_ack() {
                 assert_eq!(got.cells.len(), want.cells.len());
                 assert_eq!(got.due_relative_minutes, want.due_relative_minutes);
             }
+            let target_state = node_a
+                .inner
+                .lock()
+                .unwrap()
+                .app_state
+                .checklist_upload_target_state("chk-initial-sync", &status_b.lxmf_destination_hex)
+                .unwrap();
+            assert_eq!(target_state.as_deref(), Some("accepted"));
             break;
         }
         assert!(
@@ -82,6 +90,78 @@ async fn template_checklist_syncs_full_snapshot_and_is_synced_only_after_ack() {
         );
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
+
+    stop_node(node_a).await;
+    stop_node(node_b).await;
+    relay.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn unconfirmed_checklist_upload_is_resumed_after_restart() {
+    let _guard = test_lock().lock().await;
+    let (relay, node_a, node_b) = start_node_pair("checklist_snapshot_resume").await;
+    let status_b = node_b.get_status();
+    node_a
+        .set_saved_peers(vec![SavedPeerRecord {
+            destination_hex: status_b.app_destination_hex.clone(),
+            label: None,
+            saved_at_ms: now_ms(),
+            identity_hex: Some(status_b.identity_hex.clone()),
+            lxmf_destination_hex: Some(status_b.lxmf_destination_hex.clone()),
+            app_data: None,
+            display_name: None,
+            last_route_seen_at_ms: Some(now_ms()),
+            last_hops: None,
+            circle_tier: CircleTier::Inner {},
+        }])
+        .expect("save node b");
+
+    // What a previous run left behind: stored locally, upload never confirmed.
+    let template = node_a
+        .list_checklist_templates(None)
+        .expect("templates")
+        .into_iter()
+        .next()
+        .expect("a default template");
+    node_a
+        .inner
+        .lock()
+        .unwrap()
+        .app_state
+        .create_checklist_from_template(&ChecklistCreateFromTemplateRequest {
+            checklist_uid: Some("chk-resume".to_string()),
+            mission_uid: None,
+            template_uid: template.uid,
+            name: "Resume".to_string(),
+            description: "Left pending".to_string(),
+            start_time: "2099-04-23T12:00:00Z".to_string(),
+            created_by_team_member_rns_identity: None,
+            created_by_team_member_display_name: None,
+        })
+        .expect("store checklist");
+    let mut stored = node_a.get_checklist("chk-resume".to_string()).unwrap().unwrap();
+    stored.sync_state = crate::types::ChecklistSyncState::UploadPending {};
+    node_a.inner.lock().unwrap().app_state.upsert_checklist(&stored, "fixture").unwrap();
+    assert!(node_b.get_checklist("chk-resume".to_string()).unwrap().is_none());
+
+    node_a.resume_checklist_uploads().expect("resume");
+
+    let deadline = Instant::now() + TEST_TIMEOUT;
+    loop {
+        let received = node_b.get_checklist("chk-resume".to_string()).unwrap();
+        let synced = node_a
+            .get_checklist("chk-resume".to_string())
+            .unwrap()
+            .is_some_and(|record| record.sync_state == crate::types::ChecklistSyncState::Synced {});
+        if received.is_some() && synced {
+            assert_eq!(received.unwrap().tasks.len(), stored.tasks.len());
+            break;
+        }
+        assert!(Instant::now() < deadline, "resume incomplete: received={} synced={synced}", received.is_some());
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    // Once confirmed, a later resume sends nothing.
+    node_a.resume_checklist_uploads().expect("second resume");
 
     stop_node(node_a).await;
     stop_node(node_b).await;

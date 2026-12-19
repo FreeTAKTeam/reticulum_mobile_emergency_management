@@ -1,5 +1,25 @@
 impl Node {
     pub fn upload_checklist(&self, checklist_uid: String) -> Result<(), NodeError> {
+        self.send_checklist_upload(checklist_uid.as_str(), false)
+    }
+
+    /// Re-sends unconfirmed snapshot uploads to the destinations that have not answered yet.
+    pub(crate) fn resume_checklist_uploads(&self) -> Result<(), NodeError> {
+        let uids = {
+            let inner = self.inner.lock().map_err(|error| crate::error_context::contextual_node_error(NodeError::InternalError {}, error))?;
+            inner.app_state.upload_pending_checklist_uids()?
+        };
+        // One checklist failing must not hold back the others.
+        let mut result = Ok(());
+        for uid in uids {
+            if let Err(error) = self.send_checklist_upload(uid.as_str(), true) {
+                result = Err(error);
+            }
+        }
+        result
+    }
+
+    fn send_checklist_upload(&self, checklist_uid: &str, resume_only: bool) -> Result<(), NodeError> {
         let mut scheduled_sends = Vec::<(String, Vec<u8>, Vec<u8>, SendMode)>::new();
         let normalized_uid = checklist_uid.trim();
         if normalized_uid.is_empty() {
@@ -19,16 +39,24 @@ impl Node {
             if checklist.deleted_at.is_some() {
                 return Err(NodeError::InvalidConfig {});
             }
-            checklist.uploaded_at = Some(current_timestamp_rfc3339());
-            checklist.last_changed_by_team_member_rns_identity = Some(status.identity_hex.clone());
-            // Synced is set by `record_checklist_delivery` when a peer accepts the upload.
-            checklist.sync_state = crate::types::ChecklistSyncState::UploadPending {};
-            let invalidations = inner
-                .app_state
-                .upsert_checklist(&checklist, "checklist-uploaded")?;
-            for invalidation in invalidations {
-                emit_projection_invalidation(&inner.bus, invalidation);
-            }
+            let settled = if resume_only {
+                if !matches!(checklist.sync_state, crate::types::ChecklistSyncState::UploadPending {}) {
+                    return Ok(());
+                }
+                inner.app_state.settled_checklist_upload_targets(normalized_uid)?
+            } else {
+                checklist.uploaded_at = Some(current_timestamp_rfc3339());
+                checklist.last_changed_by_team_member_rns_identity = Some(status.identity_hex.clone());
+                // Synced is set by `record_checklist_delivery` once every destination answered.
+                checklist.sync_state = crate::types::ChecklistSyncState::UploadPending {};
+                let invalidations = inner
+                    .app_state
+                    .upsert_checklist(&checklist, "checklist-uploaded")?;
+                for invalidation in invalidations {
+                    emit_projection_invalidation(&inner.bus, invalidation);
+                }
+                std::collections::HashSet::new()
+            };
 
             if inner.cmd_tx.is_some() {
                 let args = checklist_uid_args_json(normalized_uid);
@@ -61,7 +89,10 @@ impl Node {
                     hub_directory_snapshot.as_ref(),
                     Some(&checklist),
                 )?;
-                for target in replication_targets {
+                for target in replication_targets
+                    .into_iter()
+                    .filter(|target| !settled.contains(&target.app_destination_hex.to_ascii_lowercase()))
+                {
                     match build_checklist_replication_payload_with_snapshot(
                         &status,
                         &target,
@@ -85,6 +116,13 @@ impl Node {
                         }),
                     }
                 }
+                let destinations: Vec<String> = scheduled_sends
+                    .iter()
+                    .map(|(destination_hex, ..)| destination_hex.clone())
+                    .collect();
+                inner
+                    .app_state
+                    .mark_checklist_upload_targets_pending(normalized_uid, &destinations)?;
             }
 
             inner.bus.clone()
@@ -410,4 +448,27 @@ impl Node {
         Ok(())
     }
 
+}
+
+/// Gives peers time to announce after a (re)start, then re-sends snapshot uploads left
+/// unconfirmed by the previous run. Only once: while the node runs, the outbound
+/// ack/retry path owns each send, so a second loop here would duplicate deliveries.
+const CHECKLIST_UPLOAD_RESUME_DELAY: Duration = Duration::from_secs(30);
+
+fn spawn_checklist_upload_resume(runtime: &Runtime, node: std::sync::Weak<Mutex<NodeInner>>) {
+    runtime.spawn(async move {
+        tokio::time::sleep(CHECKLIST_UPLOAD_RESUME_DELAY).await;
+        let Some(inner) = node.upgrade() else {
+            return;
+        };
+        let node = Node { inner };
+        if let Err(error) = node.resume_checklist_uploads() {
+            if let Ok(inner) = node.inner.lock() {
+                inner.bus.emit(NodeEvent::Error {
+                    code: "ChecklistUploadResumeError".to_string(),
+                    message: format!("checklist upload resume failed: {error}"),
+                });
+            }
+        }
+    });
 }

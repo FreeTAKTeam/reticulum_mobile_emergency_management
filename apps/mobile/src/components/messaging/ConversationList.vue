@@ -3,6 +3,7 @@ import { shallowRef, watch } from "vue";
 
 import ListWindowControls from "../ListWindowControls.vue";
 import { useListWindow } from "../../composables/useListWindow";
+import { eventTimeLabel } from "../../utils/eventTime";
 
 interface ConversationListItem {
   conversationId: string;
@@ -124,7 +125,7 @@ function conversationStateLabel(state: string): string {
       >
         <div class="conversation-topline">
           <p class="conversation-name">{{ item.displayName }}</p>
-          <span class="conversation-time">{{ new Date(item.updatedAtMs).toLocaleTimeString() }}</span>
+          <span class="conversation-time">{{ eventTimeLabel(item.updatedAtMs) }}</span>
         </div>
         <p class="conversation-preview">{{ item.preview }}</p>
         <p

@@ -243,3 +243,41 @@ fn parse_hub_directory_result_state_extracts_terminal_snapshot() {
         ]
     );
 }
+
+#[test]
+fn upload_snapshot_replays_changes_deferred_on_hidden_placeholder() {
+    // A tick and a cell edit arrived (and were acknowledged) before the base snapshot.
+    let mut existing = hidden_placeholder_checklist_record("chk-merge", "2026-04-22T12:05:00Z");
+    let mut ticked = placeholder_task_record("task-1", "2026-04-22T12:05:00Z");
+    ticked.user_status = ChecklistUserTaskStatus::Complete {};
+    ticked.task_status = ChecklistTaskStatus::Complete {};
+    ticked.completed_at = Some("2026-04-22T12:05:00Z".to_string());
+    let mut edited = placeholder_task_record("task-2", "2026-04-22T12:06:00Z");
+    edited.cells = vec![checklist_test_cell("task-2", "col-task", "Edited early", "2026-04-22T12:06:00Z")];
+    existing.tasks = vec![ticked, edited];
+
+    let mut incoming = checklist_test_record(
+        "2026-04-22T12:00:00Z",
+        checklist_test_task("task-1", 1, "First", "2026-04-22T12:00:00Z"),
+    );
+    incoming.tasks.push(checklist_test_task("task-2", 2, "Second", "2026-04-22T12:00:00Z"));
+    incoming.uploaded_at = Some("2026-04-22T12:00:00Z".to_string());
+
+    let merged = merge_uploaded_checklist_snapshot(Some(existing), incoming, "2026-04-22T12:07:00Z", Some("peer-a"))
+        .expect("placeholder should rebase");
+
+    assert_eq!(merged.name, "Shared Excheck");
+    assert!(merged.deleted_at.is_none());
+    assert_eq!(merged.tasks.len(), 2);
+    let first = merged.tasks.iter().find(|task| task.task_uid == "task-1").unwrap();
+    assert_eq!(first.number, 1);
+    assert_eq!(first.legacy_value.as_deref(), Some("First"));
+    assert!(matches!(first.user_status, ChecklistUserTaskStatus::Complete {}));
+    let second = merged.tasks.iter().find(|task| task.task_uid == "task-2").unwrap();
+    assert_eq!(second.number, 2);
+    assert!(matches!(second.user_status, ChecklistUserTaskStatus::Pending {}));
+    assert_eq!(
+        second.cells.iter().find(|cell| cell.column_uid == "col-task").and_then(|cell| cell.value.as_deref()),
+        Some("Edited early")
+    );
+}

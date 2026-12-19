@@ -168,6 +168,7 @@ impl Node {
 
         spawn_telemetry_publication_worker(&runtime, Arc::downgrade(&self.inner));
         spawn_checklist_template_hub_refresh(&runtime, Arc::downgrade(&self.inner));
+        spawn_checklist_upload_resume(&runtime, Arc::downgrade(&self.inner));
         inner.runtime = Some(runtime);
         inner.cmd_tx = Some(cmd_tx);
         inner.priority_cmd_tx = Some(priority_cmd_tx);

@@ -20,7 +20,7 @@ fn merge_uploaded_checklist_snapshot(
         return Some(incoming);
     };
     if is_hidden_placeholder_checklist(&existing) {
-        return Some(incoming);
+        return Some(rebase_deferred_placeholder(existing, incoming));
     }
     if existing.deleted_at.as_deref().is_some_and(|deleted_at| {
         !incoming_timestamp_is_newer(Some(deleted_at), incoming_content_at.as_str())
