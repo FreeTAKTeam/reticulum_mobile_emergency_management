@@ -7,6 +7,7 @@ import ListWindowControls from "../components/ListWindowControls.vue";
 import { useListWindow } from "../composables/useListWindow";
 import { useEventsStore } from "../stores/eventsStore";
 import { useNodeStore } from "../stores/nodeStore";
+import { eventTimeLabel } from "../utils/eventTime";
 import {
   communityEventDetails,
   communityEventSourceIdentity,
@@ -461,7 +462,7 @@ async function deleteEvent(uid: string): Promise<void> {
           <h3>{{ event.summary }}</h3>
         </template>
         <p class="meta">
-          {{ event.callsign }} | {{ new Date(event.updatedAt).toLocaleTimeString() }}
+          {{ event.callsign }} | {{ eventTimeLabel(event.updatedAt) }}
         </p>
       </article>
       <p v-if="events.length === 0" class="empty">

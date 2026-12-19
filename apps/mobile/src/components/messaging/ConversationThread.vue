@@ -5,6 +5,7 @@ import type { MessageRecord, LocalPropagationRecord } from "@reticulum/node-clie
 import ListWindowControls from "../ListWindowControls.vue";
 import { useListWindow } from "../../composables/useListWindow";
 import { safeTrim } from "../../utils/stringValues";
+import { messageTimeLabel } from "../../utils/eventTime";
 
 interface SosMessageMapTarget {
   incidentId: string;
@@ -377,7 +378,7 @@ watch(
           </a>
           <div class="bubble-meta">
             <span>{{ messageStateLabel(custodyFor(message)?.state ?? message.state, message) }}</span>
-            <span>{{ new Date(message.receivedAtMs ?? message.sentAtMs ?? message.updatedAtMs).toLocaleTimeString() }}</span>
+            <span>{{ messageTimeLabel(message.receivedAtMs ?? message.sentAtMs ?? message.updatedAtMs) }}</span>
           </div>
           <p v-if="custodyFor(message)?.mayExistOnRelay" class="bubble-error" role="status">
             A copy may remain on the relay after local expiry.
