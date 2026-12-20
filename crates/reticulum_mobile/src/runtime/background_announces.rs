@@ -28,6 +28,7 @@ fn spawn_announce_tasks(
                     "startup-burst",
                 )
                 .await;
+                announce_library_inbox(&transport, &power_saver_rx).await;
             }
         });
     }

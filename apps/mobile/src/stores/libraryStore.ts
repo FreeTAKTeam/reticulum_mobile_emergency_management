@@ -29,7 +29,7 @@ export const useLibraryStore = defineStore("library", () => {
   const lastError = ref("");
   const hubStatus = ref<string | undefined>();
   const thumbnails = ref<Record<string, string>>({});
-  let unsubscribe: (() => void) | null = null;
+  let requestId = 0;
 
   function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
@@ -47,10 +47,14 @@ export const useLibraryStore = defineStore("library", () => {
   }
 
   async function refresh(): Promise<void> {
+    // A native offer can arrive while an older page is still in flight.
+    const id = ++requestId;
     loading.value = true;
     try {
       const client = await nodeStore.libraryClient();
+      if (id !== requestId) return;
       const listing = await client.listLibraryItems(query());
+      if (id !== requestId) return;
       items.value = listing.items;
       missions.value = listing.missions;
       total.value = listing.total;
@@ -59,9 +63,9 @@ export const useLibraryStore = defineStore("library", () => {
       lastError.value = "";
       void loadThumbnails(listing.items);
     } catch (error: unknown) {
-      lastError.value = errorMessage(error);
+      if (id === requestId) lastError.value = errorMessage(error);
     } finally {
-      loading.value = false;
+      if (id === requestId) loading.value = false;
     }
   }
 
@@ -78,13 +82,10 @@ export const useLibraryStore = defineStore("library", () => {
     }
   }
 
-  function init(): Promise<void> {
-    unsubscribe ??= nodeStore.onClientEvent("projectionInvalidated", (event) => {
-      if (event.scope === "Library") {
-        void refresh();
-      }
-    });
-    return refresh();
+  function subscribe(): () => void {
+    const stop = nodeStore.onLibraryChange(() => void refresh());
+    void refresh();
+    return stop;
   }
 
   async function run(operation: () => Promise<unknown>): Promise<void> {
@@ -114,7 +115,7 @@ export const useLibraryStore = defineStore("library", () => {
     lastError,
     thumbnails,
     hubStatus,
-    init,
+    subscribe,
     // Reload first so a lost hub answer still shows current local state (such
     // as expired downloads) and a hub request error is not then cleared; the
     // hub's answer refreshes again when it arrives.

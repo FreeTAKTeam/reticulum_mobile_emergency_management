@@ -8,6 +8,7 @@ const LIBRARY_SHARE_TIMEOUT: Duration = Duration::from_secs(45);
 /// Live sharing service for the running node.
 #[derive(Clone)]
 pub(crate) struct LibraryShare {
+    transport: Arc<Transport>,
     node: Arc<rpp_core::rns_share::ShareNode>,
     handle: tokio::runtime::Handle,
     app_state: AppStateStore,
@@ -88,12 +89,29 @@ async fn start_library_share(state: &NodeRuntimeState, bus: &EventBus) {
     }
     if let Ok(mut slot) = LIBRARY_SHARE.lock() {
         *slot = Some(LibraryShare {
+            transport: state.transport.clone(),
             node,
             handle: tokio::runtime::Handle::current(),
             app_state,
             bus: bus.clone(),
             known_destinations: state.known_destinations.clone(),
         });
+    }
+}
+
+// Stagger the two destinations so an interface still connecting during the
+// first LXMF announce has a chance to carry the inbox route.
+async fn announce_library_inbox(transport: &Arc<Transport>, saver: &watch::Receiver<bool>) {
+    if *saver.borrow() {
+        return;
+    }
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let Ok(share) = library_share() else { return };
+    if *saver.borrow() || !Arc::ptr_eq(transport, &share.transport) {
+        return;
+    }
+    if let Err(error) = share.node.announce_inbox().await {
+        warn!("[library] inbox announce failed: {error}");
     }
 }
 
@@ -104,7 +122,7 @@ fn stop_library_share() {
 }
 
 impl LibraryShare {
-    /// Publishes (once) and offers a local item to one saved peer.
+    /// Publishes once and offers a local item to the selected peer.
     pub(crate) fn share(&self, item_id: String, destination_hex: String) -> Result<(), NodeError> {
         let entry = self.app_state.library_entry(&item_id)?.ok_or(NodeError::InvalidConfig {})?;
         let path = entry.path.ok_or(NodeError::InvalidConfig {})?;
@@ -122,7 +140,13 @@ impl LibraryShare {
             };
             let recipient = rpp_core::rns::public_identity(&peer.identity);
             let mut record = match this.app_state.library_share_record(&item_id) {
-                Ok(Some(record)) => record,
+                Ok(Some(record)) => {
+                    // Startup may have restored this package before TCP connected.
+                    if let Err(error) = this.node.announce_package(&record.shared).await {
+                        log::warn!("[library] package announce failed: {error}");
+                    }
+                    record
+                }
                 Ok(None) => {
                     let published = this
                         .node
@@ -153,6 +177,10 @@ impl LibraryShare {
                 log::warn!("[library] could not save share: {error:?}");
             }
             let inbox = rpp_core::rns_share::ShareNode::inbox_of(peer.identity);
+            // LXMF connectivity does not establish a route to the separate RPP inbox.
+            let address = inbox.address_hash;
+            let routed = this.transport.await_path(&address, Duration::from_secs(12), None).await;
+            log::info!("[library] inbox {address} routed={routed}");
             match this.node.offer(&record.shared, recipient, inbox, LIBRARY_SHARE_TIMEOUT).await {
                 Ok(decision) => log::info!("[library] offer to {destination_hex}: {decision:?}"),
                 Err(error) => log::warn!("[library] offer to {destination_hex} failed: {error}"),

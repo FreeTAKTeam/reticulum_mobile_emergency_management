@@ -1,5 +1,6 @@
 import { createReticulumNodeClient, isLibraryClient, type LibraryClient, type MapMarkerClient, type PluginMapSessionClient, type ReticulumNodeClient } from "@reticulum/node-client";
 import { defineStore } from "pinia";
+import { watch } from "vue";
 
 import { loadUiSettingsProjection } from "../utils/legacyState";
 import { runtimeProfile } from "../utils/runtimeProfile";
@@ -355,6 +356,17 @@ export const useNodeStore = defineStore("node", () => {
     }
     return client.value;
   }
+  // Bind even when the Library opens before init or the client is recreated.
+  function onLibraryChange(refresh: () => void): () => void {
+    return watch(client, (current, previous, onCleanup) => {
+      if (!current) return;
+      onCleanup(current.on("projectionInvalidated", (event) => {
+        if (event.scope === "Library") refresh();
+      }));
+      if (previous) refresh();
+    }, { immediate: true, flush: "sync" });
+  }
+
   /** Library calls are native; only Android implements them today. */
   async function libraryClient(): Promise<LibraryClient> {
     await init();
@@ -379,6 +391,7 @@ export const useNodeStore = defineStore("node", () => {
     ),
     mapMarkerClient,
     libraryClient,
+    onLibraryChange,
     pluginMapSessionClient,
   };
 });

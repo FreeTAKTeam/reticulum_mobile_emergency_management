@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   PhFileText as FileText,
   PhImage as ImageIcon,
@@ -9,26 +9,37 @@ import {
 import type { LibraryItem } from "@reticulum/node-client";
 
 import { type LibraryKindFilter, type LibrarySection, useLibraryStore } from "../stores/libraryStore";
+import { peerDisplayName, peerForDestination } from "../stores/messagingModel";
 import { useNodeStore } from "../stores/nodeStore";
 
 const library = useLibraryStore();
 const nodeStore = useNodeStore();
 const sharingItem = ref("");
 const shareTarget = ref("");
-const savedPeers = computed(() =>
-  Object.values(nodeStore.savedByDestination).map((peer) => ({
-    destination: peer.destination,
-    label: peer.label?.trim() || peer.destination,
-  })),
-);
+const sharePeers = computed(() => {
+  const names = new Map<string, string | undefined>();
+  for (const peer of nodeStore.discoveredPeers) {
+    if (peer.activeLink || peer.saved) names.set(peer.destination, peerDisplayName(peer));
+  }
+  for (const peer of nodeStore.remAnnouncedPeers) {
+    names.set(peer.destination, peerDisplayName(peer));
+  }
+  for (const saved of nodeStore.savedPeers) {
+    const peer = peerForDestination(saved.destination, nodeStore);
+    const destination = peer?.destination ?? saved.destination;
+    names.set(destination, peerDisplayName(peer) || saved.label?.trim() || saved.displayName?.trim());
+  }
+  return Array.from(names, ([destination, name]) => ({ destination, label: name || destination }));
+});
+const hasTarget = computed(() => sharePeers.value.some((peer) => peer.destination === shareTarget.value));
 
 function startShare(item: LibraryItem): void {
   sharingItem.value = sharingItem.value === item.item_id ? "" : item.item_id;
-  shareTarget.value = savedPeers.value[0]?.destination ?? "";
+  shareTarget.value = "";
 }
 
 function confirmShare(): void {
-  if (sharingItem.value && shareTarget.value) {
+  if (sharingItem.value && hasTarget.value) {
     void library.share(sharingItem.value, shareTarget.value);
     sharingItem.value = "";
   }
@@ -97,8 +108,17 @@ watch(() => [library.section, library.kind, library.mission, library.search], ()
   void library.refresh();
 });
 
-onMounted(() => {
-  void library.init();
+function refreshOnResume(): void {
+  if (document.visibilityState === "visible" && library.section === "shared") {
+    void library.refresh();
+  }
+}
+
+const unsubscribe = library.subscribe();
+onMounted(() => document.addEventListener("visibilitychange", refreshOnResume));
+onUnmounted(() => {
+  document.removeEventListener("visibilitychange", refreshOnResume);
+  unsubscribe();
 });
 </script>
 
@@ -190,10 +210,11 @@ onMounted(() => {
           </div>
           <div v-if="sharingItem === item.item_id" class="share-row">
             <select v-model="shareTarget" class="mission-filter" aria-label="Share with">
-              <option v-for="peer in savedPeers" :key="peer.destination" :value="peer.destination">{{ peer.label }}</option>
+              <option disabled value="">Choose a peer</option>
+              <option v-for="peer in sharePeers" :key="peer.destination" :value="peer.destination">{{ peer.label }}</option>
             </select>
-            <button type="button" :disabled="!shareTarget" @click="confirmShare">Send</button>
-            <p v-if="savedPeers.length === 0" class="empty-copy">Save a peer first to share with it.</p>
+            <button type="button" :disabled="!hasTarget" @click="confirmShare">Send</button>
+            <p v-if="sharePeers.length === 0" class="empty-copy">No peers available. Discover or save a peer to share.</p>
           </div>
         </article>
         <nav v-if="library.total > 20" class="pager" aria-label="Library pages">
