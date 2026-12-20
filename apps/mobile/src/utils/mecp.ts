@@ -420,7 +420,7 @@ export function decodeMecpMessage(input: string): DecodedMecpMessage {
     valid: true,
     severity: severity as MecpSeverity,
     codes,
-    category: codeDetails[0].category,
+    category: codeDetails.find((detail) => detail.category !== null)?.category ?? null,
     details: tokens.slice(detailsStart).join(" "),
     raw,
     byteLength: new TextEncoder().encode(raw).length,

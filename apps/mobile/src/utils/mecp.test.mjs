@@ -115,6 +115,13 @@ test("MECP decoding keeps a code with an unknown category", () => {
   assert.equal(decodeMecpMessage("Z99 hello").valid, false);
 });
 
+test("MECP decoding takes the category from the first code with a known category", () => {
+  assert.equal(decodeMecpMessage("MECP/1/U04 M01 help").category, "M");
+  assert.equal(decodeMecpMessage("MECP/2/Z99 U04 T01 road out").category, "T");
+  assert.equal(decodeMecpMessage("MECP/1/M01 W02 help").category, "M");
+  assert.equal(decodeMecpMessage("MECP/3/U04 Z99 hello").category, null);
+});
+
 test("MECP decoding ends the codes at a lowercase token", () => {
   assert.equal(decodeMecpMessage("MECP/1/t05 x").valid, false);
   const decoded = decodeMecpMessage("MECP/2/L01 r03 45min");
