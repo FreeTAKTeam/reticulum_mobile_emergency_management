@@ -18,8 +18,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # Generic custody storage; R3AKT classification is pinned by Cargo.toml.
-  # Fabric (formerly LXMF-rs) main, 11 commits after v0.17.0: dalek 3.x for RUSTSEC-2026-0620.
-  LXMF_RS_REF: cd2f041fb306b6782c5e1ebb9290709fa2e3544d
+  # Fabric (formerly LXMF-rs) main at the LXMF-rs#808 merge (v0.18.0 + ShareNode inbox/package announces).
+  LXMF_RS_REF: e58ee2a7b11a5a357d8a549f9c9f950eafdc35f2
 
 jobs:
   web:
