@@ -45,7 +45,7 @@ async fn send_link_context_packet(
         let mut packet_data = PacketDataBuffer::new();
         let cipher_len = {
             let ciphertext = guard
-                .encrypt(payload, packet_data.accuire_buf_max())
+                .encrypt(payload, packet_data.acquire_buf_max())
                 .map_err(|error| crate::error_context::contextual_node_error(NodeError::InternalError {}, error))?;
             ciphertext.len()
         };

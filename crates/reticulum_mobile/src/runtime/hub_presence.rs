@@ -111,6 +111,7 @@ fn spawn_hub_interface_announcer(
                     "hub-interface-up",
                 )
                 .await;
+                announce_library_inbox(&state.transport, &power_saver_rx).await;
             }
             was_up = is_up;
         }

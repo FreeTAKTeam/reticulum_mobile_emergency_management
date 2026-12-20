@@ -10,7 +10,9 @@
 | Layer | Owns |
 |---|---|
 | Rust `app_state/library*.rs` | `rem_library_items` (shared `r3akt-library-core` item JSON), `rem_library_shares`, `rem_library_offers`; bytes in `<storage>/library/<sha256>` |
-| Rust `runtime/library_share.rs` | `rpp_core::rns_share::ShareNode`: `rpp.receive` inbox, publishing, serving, fetching |
+| RCH `r3akt-library-core` | Shared catalog records, metadata queries and permissions |
+| LXMF-rs `rpp-core` | Shared `ShareNode` inbox and package announcements, publication, serving and verified fetching |
+| REM `runtime/library_share.rs` | Interface timing, power policy, recipient selection from runtime destinations, persistence and user-initiated transfers |
 | JNI `jni_bridge/library_api.rs` | JSON calls: import, list, get, delete, set missions, share, download |
 | Java `ReticulumNodeLibraryPluginApi` | Storage Access Framework picker, private cache copy, FileProvider open, 256 px thumbnails |
 | Vue `LibraryView`, `libraryStore` | Filters, selection and intent only; no hashing, integrity or network policy |
@@ -25,10 +27,19 @@
 
 ## Peer sharing (RPP 0.3 RC1)
 
-1. **Share** (local item, then a saved peer):
+An LXMF connection only establishes reachability for its own destination.
+Relays need an independent path to the signed `rpp.receive` destination.
+REM advertises that inbox two seconds after the startup and hub-interface-up
+LXMF announcements, outside power saver; periodic announces skip it to save
+LoRa airtime. This lets TCP connect
+and separates the announcements. RCH serves requested packages through
+its RPP sidecar and does not need to accept unsolicited peer offers.
+
+1. **Share** (local item, then a selected peer):
    - publishes the file once as a signed one-file Package with its RDO Package record;
    - lets only that peer READ and pull it;
-   - sends an Offer to the peer's `rpp.receive` inbox.
+   - refreshes the signed package route on repeat shares, including packages restored before an interface connected;
+   - waits up to 12 seconds for an unknown inbox path before attempting the RPP link. Direct neighbors can still answer without a cached route.
 
    The publication is persisted and republished on start.
 2. **Receiving an Offer:**
@@ -50,7 +61,12 @@ Share and Download are refused in power saver. Transfers run as background tasks
 4. The `ok` answer carries the Package Destination. REM pulls it with the same RPP path as peer sharing and imports the file as an `rch` item.
 5. Refreshing never deletes downloaded files. Autonomous REM never asks the hub.
 
-## Not yet covered
+## Device verification
 
-- Two-device acceptance (TCP, split TCP/LoRa, interruption above 100 chunks, disk full, old peers) has not been run.
+With the local `1.9.3-rpp4` Android build, a Pixel 7 and a POCO exchanged
+small TXT and PNG files in both directions over two-hop community TCP.
+Each receiver selected Download and showed the verified files as On device.
+Both phones also downloaded PNGs offered again after restart.
+
+- Split TCP/LoRa, interruption above 100 chunks, disk full and older peers remain unverified.
 - Received Offers do not show the file name until download, because RC1 Offers carry only identities.
