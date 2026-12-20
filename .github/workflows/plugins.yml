@@ -10,7 +10,7 @@ env:
   GOTENNA_RELAY_FIXTURE: ${{ github.workspace }}/rem/output/gotenna-relay.json
   # Generic custody storage; R3AKT classification is pinned by Cargo.toml.
   # Fabric (formerly LXMF-rs) main, 11 commits after v0.17.0: dalek 3.x for RUSTSEC-2026-0620.
-  LXMF_RS_REF: f7d3935ec45b7b28b89a7734d76d4e9fd1723dad
+  LXMF_RS_REF: cd2f041fb306b6782c5e1ebb9290709fa2e3544d
 
 jobs:
   plugin-system:
