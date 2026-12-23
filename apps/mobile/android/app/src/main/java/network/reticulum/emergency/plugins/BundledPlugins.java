@@ -87,11 +87,11 @@ public final class BundledPlugins {
 
     private static String installPlan(Context context, JSONObject entry) throws JSONException {
         final String packageName = entry.getString("packageName");
-        long installed = -1;
+        final long installed;
         try {
             installed = PackageInfoCompat.getLongVersionCode(context.getPackageManager().getPackageInfo(packageName, 0));
         } catch (PackageManager.NameNotFoundException notInstalled) {
-            // Not installed: Activate installs it.
+            return INSTALL;
         }
         return installPlan(entry.getLong("versionCode"), entry.getString("signerFingerprint"), installed,
             CallerCertificateVerifier.currentPackageFingerprints(context, packageName));
