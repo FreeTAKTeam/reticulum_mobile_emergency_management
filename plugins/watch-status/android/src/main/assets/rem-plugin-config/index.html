@@ -12,7 +12,10 @@
       <p class="intro">Expose a read-only REM status endpoint on this device's loopback interface.</p>
       <section>
         <label class="check"><input id="enabled" type="checkbox" /> Enable server</label>
-        <label>Port <input id="port" type="number" min="1024" max="65535" step="1" /></label>
+        <details>
+          <summary>Advanced</summary>
+          <label>Port <input id="port" type="number" min="1024" max="65535" step="1" /></label>
+        </details>
         <dl>
           <div><dt>URL</dt><dd id="url">Unavailable</dd></div>
           <div><dt>Server</dt><dd id="server">Stopped</dd></div>
@@ -27,6 +30,15 @@
           <div><dt>Radar URL</dt><dd id="radarUrl">Unavailable</dd></div>
           <div><dt>Pairing</dt><dd id="radarSession">Off</dd></div>
         </dl>
+        <h2>Pair REM Sync</h2>
+        <p>Start pairing, then open REM Sync on the watch and choose Connect to REM. Approve only when the watch shows the same number. Approving allows radar access for that watch.</p>
+        <dl>
+          <div><dt>Watch pairing</dt><dd id="pairingStatus">Closed</dd></div>
+        </dl>
+        <button id="openPairing" type="button" disabled>Start pairing</button>
+        <button id="approvePairing" type="button" disabled>Approve</button>
+        <button id="cancelPairing" type="button" disabled>Cancel pairing</button>
+        <h2>Manual pairing</h2>
         <label>Radar pairing code <input id="radarToken" type="password" readonly autocomplete="off" spellcheck="false" /></label>
         <label class="check"><input id="revealRadarToken" type="checkbox" /> Show pairing code</label>
         <p>Copy the code into REM Sync's settings in Zepp once. Pairing stays on this phone, does not expire and survives REM and phone restarts. Saving settings keeps the same code. Disabling radar access or forgetting pairing revokes it.</p>

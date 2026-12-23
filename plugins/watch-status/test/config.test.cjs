@@ -20,7 +20,9 @@ test("persistent pairing replacement and forgetting use the trusted configuratio
     messages.push(message);
   } };
   const source = fs.readFileSync(path.join(__dirname, "../android/src/main/assets/rem-plugin-config/config.js"), "utf8");
-  vm.runInNewContext(source, { document, window: { addEventListener(type, handler) { connect = handler; } } });
+  let poll;
+  vm.runInNewContext(source, { document, setInterval(handler) { poll = handler; },
+    window: { addEventListener(type, handler) { connect = handler; } } });
   connect({ data: "rem-plugin-config-v1", ports: [port] });
   controls.get("renewRadar").click();
   assert.deepEqual(messages.at(-1), { type: "action", action: "radar.renew" });
@@ -37,4 +39,31 @@ test("persistent pairing replacement and forgetting use the trusted configuratio
   assert.equal(controls.get("radarToken").value, "");
   assert.equal(controls.get("forgetRadar").disabled, true);
   assert.equal(controls.get("renewRadar").disabled, true);
+
+  controls.get("openPairing").click();
+  assert.deepEqual(messages.at(-1), { type: "action", action: "pair.open" });
+  port.onmessage({ data: JSON.stringify({ type: "state", running: true, snapshotAgeMs: -1, pairingOpen: true,
+    pairingRemainingMs: 90000, pairingRequestId: "", pairingCode: "", pairingApproved: false }) });
+  assert.equal(controls.get("pairingStatus").textContent, "Waiting for the watch · 90s left");
+  assert.equal(controls.get("approvePairing").disabled, true);
+  controls.get("port").value = 30000;
+  poll();
+  assert.deepEqual(messages.at(-1), { type: "getState" });
+  port.onmessage({ data: JSON.stringify({ type: "state", running: true, port: 29863, snapshotAgeMs: -1, pairingOpen: true,
+    pairingRemainingMs: 80000, pairingRequestId: "request-1", pairingCode: "012345", pairingApproved: false }) });
+  assert.equal(controls.get("port").value, 30000, "a pairing poll keeps unsaved edits");
+  assert.equal(controls.get("pairingStatus").textContent, "Watch shows 012 345?");
+  controls.get("approvePairing").click();
+  assert.deepEqual(messages.at(-1), { type: "action", action: "pair.approve", requestId: "request-1" });
+  port.onmessage({ data: JSON.stringify({ type: "validationError", message: "PairingRequestChanged" }) });
+  assert.equal(controls.get("status").textContent, "Pairing expired or changed. Start pairing again.");
+  controls.get("approvePairing").click();
+  port.onmessage({ data: JSON.stringify({ type: "state", running: true, port: 29863, radarEnabled: true, snapshotAgeMs: -1,
+    pairingOpen: true, pairingRemainingMs: 70000, pairingRequestId: "request-1", pairingCode: "012345", pairingApproved: true }) });
+  assert.equal(controls.get("port").value, 30000, "the answer to Approve keeps unsaved edits");
+  assert.equal(controls.get("pairingStatus").textContent, "Approved · finishing on the watch");
+  assert.equal(controls.get("radarEnabled").checked, true, "a later save must not turn radar back off");
+  assert.equal(controls.get("status").textContent, "Watch approved");
+  controls.get("cancelPairing").click();
+  assert.deepEqual(messages.at(-1), { type: "action", action: "pair.cancel" });
 });

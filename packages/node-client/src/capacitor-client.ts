@@ -10,6 +10,7 @@ import { decodeBase64ToBytes, encodeBytesToBase64, normalizeHex, pluginRecord, t
 import { TypedEmitter } from "./typed-emitter";
 import { CapacitorLibraryClient } from "./capacitor-library-client";
 import { classifyPluginErrors } from "./errors";
+import { toBundledPlugin, type BundledPluginHealth, type BundledPluginRecord } from "./contracts-bundled-plugins";
 
 export class CapacitorReticulumNodeClient extends CapacitorLibraryClient implements ReticulumNodeClient {
   private readonly emitter = new TypedEmitter<NodeClientEvents>();
@@ -101,6 +102,33 @@ export class CapacitorReticulumNodeClient extends CapacitorLibraryClient impleme
     });
 
     return this.attachPromise;
+  }
+
+  async listBundledPlugins(): Promise<BundledPluginRecord[]> {
+    await this.ready();
+    const result = await this.plugin.listBundledPlugins();
+    return Array.isArray(result.items) ? result.items.map(toBundledPlugin) : [];
+  }
+
+  async installBundledPlugin(pluginId: string): Promise<boolean> {
+    await this.ready();
+    return (await this.plugin.installBundledPlugin({ pluginId })).installed === true;
+  }
+
+  async applyBundledPluginDefaults(pluginId: string, consents: string[]): Promise<void> {
+    await this.ready();
+    await this.plugin.applyBundledPluginDefaults({ pluginId, consents });
+  }
+
+  async checkBundledPluginHealth(pluginId: string): Promise<BundledPluginHealth> {
+    await this.ready();
+    const health = await this.plugin.checkBundledPluginHealth({ pluginId });
+    return { enabled: health.enabled === true, running: health.running === true, error: String(health.error ?? "") };
+  }
+
+  async uninstallPlugin(packageName: string): Promise<boolean> {
+    await this.ready();
+    return (await this.plugin.uninstallPlugin({ packageName })).uninstalled === true;
   }
 
   protected async ready(): Promise<void> {

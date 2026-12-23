@@ -1,4 +1,4 @@
-import { createReticulumNodeClient, isLibraryClient, type LibraryClient, type MapMarkerClient, type PluginMapSessionClient, type ReticulumNodeClient } from "@reticulum/node-client";
+import { createReticulumNodeClient, isLibraryClient, type BundledPluginClient, type LibraryClient, type MapMarkerClient, type PluginMapSessionClient, type ReticulumNodeClient } from "@reticulum/node-client";
 import { defineStore } from "pinia";
 import { watch } from "vue";
 
@@ -383,9 +383,12 @@ export const useNodeStore = defineStore("node", () => {
     }
     return client.value;
   }
+  /** Bundled plugin installers are verified and applied natively; the UI only requests the steps. */
+  const bundledPluginClient = async (): Promise<BundledPluginClient> => { await init(); if (!client.value) throw new Error("Node client is not initialized."); return client.value; };
   const sensorGeometryClient = async () => { await init(); if (!client.value) throw new Error("Node client is not initialized."); return client.value; };
   return {
     sensorGeometryClient,
+    bundledPluginClient,
     ...createNodeStoreApi(
       state, logging, peers, projections, hub, selectors, lifecycle, actions, transport, community,
     ),

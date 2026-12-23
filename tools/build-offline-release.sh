@@ -79,6 +79,7 @@ for plugin in ble-heart-rate watch-status atn-rangefinder gotenna-mesh-beta; do
     hash="$(sha256sum "$apk" | cut -d ' ' -f 1)"
     cp "$apk" "$work/assets/rem-plugins/$plugin-$hash.apk"
 done
+python3 "$root/tools/bundled-plugin-catalog.py" "$aapt" "$apksigner" "$work/assets/rem-plugins" "$root/plugins"
 cp "$light" "$work/release/rem-light.apk"
 (cd "$android" && bash ./gradlew "${common[@]}" -PapkClassifierSuffix=complete "-PbundledPluginsDir=$work/assets" :app:assembleRelease)
 complete="$(find "$android/app/build/outputs/apk/release" -maxdepth 1 -name "*-v${REM_VERSION}-complete-release.apk" -print -quit)"
@@ -93,9 +94,9 @@ cp "$complete" "$work/release/rem-complete.apk"
 python3 - "$work/release/rem-complete.apk" "$work/release/rem-light.apk" "$work/assets/rem-plugins" <<'PY'
 import pathlib, sys, zipfile
 complete, light, assets = sys.argv[1:]
-expected = {"assets/rem-plugins/" + p.name: p.read_bytes() for p in pathlib.Path(assets).glob("*.apk")}
-if len(expected) != 4:
-    raise SystemExit("Expected exactly four plugin APKs")
+expected = {"assets/rem-plugins/" + p.name: p.read_bytes() for p in pathlib.Path(assets).iterdir()}
+if sorted(pathlib.PurePath(name).suffix for name in expected) != [".apk"] * 4 + [".json"]:
+    raise SystemExit("Expected exactly four plugin APKs and their catalogue")
 for path, bundled in ((complete, True), (light, False)):
     with zipfile.ZipFile(path) as apk:
         names = {name for name in apk.namelist() if name.startswith("assets/rem-plugins/")}

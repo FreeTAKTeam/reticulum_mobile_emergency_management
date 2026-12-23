@@ -6,6 +6,7 @@ export * from "./contracts-library";
 export * from "./contracts-events";
 export * from "./contracts-domain";
 export * from "./contracts-client";
+export * from "./contracts-bundled-plugins";
 
 export type { TelemetryPublicationState, TelemetryRecipientPublication, TelemetryReceiveFailure, TelemetryPublicationSnapshot } from "./contracts-telemetry";
 

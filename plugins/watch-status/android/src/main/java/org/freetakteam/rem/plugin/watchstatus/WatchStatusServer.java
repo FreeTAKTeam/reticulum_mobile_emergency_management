@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit;
 final class WatchStatusServer {
     interface StatusProvider { String getStatusJson(); }
     private static final String TAG = "REM.WatchStatus";
+    static final String PAIR_REQUEST = "/northbound/watch/pair/v1/request";
+    static final String PAIR_RESULT = "/northbound/watch/pair/v1/result";
     private final Object lock = new Object();
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
     private ServerSocket socket;
@@ -31,7 +33,9 @@ final class WatchStatusServer {
 
     void apply(boolean enabled, int port, StatusProvider provider) { apply(enabled, port, provider, null); }
 
-    void apply(boolean enabled, int port, StatusProvider provider, RadarProvider radar) {
+    void apply(boolean enabled, int port, StatusProvider provider, RadarProvider radar) { apply(enabled, port, provider, radar, null); }
+
+    void apply(boolean enabled, int port, StatusProvider provider, RadarProvider radar, PairingWindow pairing) {
         synchronized (lock) {
             stopLocked();
             bindError = "";
@@ -47,7 +51,7 @@ final class WatchStatusServer {
                     });
                 final ServerSocket active = socket;
                 final ThreadPoolExecutor executor = connections;
-                acceptThread = new Thread(() -> acceptLoop(active, executor, provider, radar), "rem-watch-status-server");
+                acceptThread = new Thread(() -> acceptLoop(active, executor, provider, radar, pairing), "rem-watch-status-server");
                 acceptThread.setDaemon(true);
                 acceptThread.start();
             } catch (IOException error) {
@@ -77,12 +81,12 @@ final class WatchStatusServer {
         connections = null;
     }
 
-    private void acceptLoop(ServerSocket active, ThreadPoolExecutor executor, StatusProvider provider, RadarProvider radar) {
+    private void acceptLoop(ServerSocket active, ThreadPoolExecutor executor, StatusProvider provider, RadarProvider radar, PairingWindow pairing) {
         while (!active.isClosed()) {
             try {
                 final Socket client = active.accept();
                 clients.add(client);
-                try { executor.execute(() -> handle(client, provider, radar)); }
+                try { executor.execute(() -> handle(client, provider, radar, pairing)); }
                 catch (RejectedExecutionException full) { clients.remove(client); close(client); }
             } catch (IOException error) {
                 if (!active.isClosed()) Log.w(TAG, "Watch status accept failed");
@@ -90,7 +94,7 @@ final class WatchStatusServer {
         }
     }
 
-    private void handle(Socket socket, StatusProvider provider, RadarProvider radar) {
+    private void handle(Socket socket, StatusProvider provider, RadarProvider radar, PairingWindow pairing) {
         try (Socket client = socket) {
             client.setSoTimeout(500);
             final HttpInput input = new HttpInput(client.getInputStream());
@@ -111,6 +115,18 @@ final class WatchStatusServer {
                 } catch (RadarFailure error) {
                     write(client.getOutputStream(), error.httpStatus, "application/json", error.json(
                         requestId.matches("[A-Za-z0-9_-]{1,64}") ? requestId : ""));
+                }
+            } else if (PAIR_REQUEST.equals(path) || PAIR_RESULT.equals(path)) {
+                // Custom headers keep a web page on this phone from driving pairing: there is no CORS grant.
+                try {
+                    if (pairing == null) throw new RadarFailure("PairingClosed", 403);
+                    write(client.getOutputStream(), 200, "application/json", PAIR_REQUEST.equals(path)
+                        ? pairing.request(headers.get("x-rem-pair-verifier"))
+                        : pairing.result(headers.get("x-rem-pair-request"), headers.get("x-rem-pair-secret")));
+                } catch (RadarFailure error) {
+                    write(client.getOutputStream(), error.httpStatus, "application/json", error.json(""));
+                } catch (org.json.JSONException error) {
+                    write(client.getOutputStream(), 500, "application/json", new RadarFailure("HostError", 500).json(""));
                 }
             } else if ("/info.json".equals(path) || "/northbound/watch/status".equals(path)) {
                 write(client.getOutputStream(), 200, "application/json", provider.getStatusJson());

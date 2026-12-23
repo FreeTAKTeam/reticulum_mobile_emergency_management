@@ -96,4 +96,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Only editions that bundle plugin installers may hand one to Android's installer; elsewhere
+         this resolves to a name Android does not know and ignores. -->
+    <uses-permission android:name="${bundledPluginInstallPermission}" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 </manifest>

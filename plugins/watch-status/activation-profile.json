@@ -1,0 +1,21 @@
+{
+  "summary": "Shows REM status on a paired watch and, if you allow it, nearby map markers.",
+  "access": [
+    {
+      "capability": "operationalRead",
+      "label": "Operational status",
+      "description": "Reads whether REM is running, your readiness status, the latest event and your last reported position, so the watch can show them."
+    }
+  ],
+  "consents": [
+    {
+      "key": "radar",
+      "label": "Show nearby markers on the watch",
+      "description": "Reads this phone's location and up to 50 map markers within 500 m and gives the watch app their distance and direction. Coordinates and notes are not shared.",
+      "capabilities": ["mapObserverRead", "mapNearbyRead"],
+      "configuration": { "radarEnabled": true }
+    }
+  ],
+  "defaults": { "enabled": true, "port": 29863, "radarEnabled": false },
+  "health": { "enabled": "enabled", "running": "running", "error": "bindError" }
+}

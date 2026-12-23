@@ -1,8 +1,10 @@
 # Android Plugin System
 
 REM plugins are separate Android APKs. They run under their own Android UID and process and bind to
-`ReticulumNodeService` through the public `rem-plugin-sdk` AAR. REM does not download, install, or
-load executable code from plugin packages.
+`ReticulumNodeService` through the public `rem-plugin-sdk` AAR. REM does not download or load
+executable code from plugin packages. The complete edition can hand an installer it ships to
+Android's own installer when the operator chooses **Activate**; see
+[Bundled plugin activation](#bundled-plugin-activation).
 
 Plugins for decoded field devices follow the [device plugin foundation](device-plugin-foundation.md).
 
@@ -233,7 +235,7 @@ bash ./gradlew :rem-plugin-sdk:assembleDebug :plugin-test-fixture:assembleDebug 
 
 The fixture APKs are integration aids, not public examples. BLE Heart Rate and Watch Status Server
 are supported plugins built as separate APKs. Complete offline releases carry their installers
-alongside the ATN Rangefinder installer; REM does not install any of them automatically.
+alongside the ATN Rangefinder installer; REM installs one only when the operator activates it.
 
 The example plugins log cleanup failures from scan stop, GATT disconnect/close,
 socket close, and callback delivery. Cleanup remains best-effort and must not
@@ -248,13 +250,60 @@ Each offline release contains `rem-complete.apk`, `rem-light.apk`, `rem-light.aa
 `BUILD-INFO.txt`. Transfer either the complete APK or the light APK and the desired individual
 plugin APKs. Both REM APKs use the same application ID, version, and signing certificate.
 
-On the first launch of the complete APK, REM copies its four bundled plugin installers into
-`Downloads/REM Plugins`. Android 8 and 9 require the user to grant storage access for this copy.
-If access is denied or copying fails, reopening REM retries. Install only the desired APKs from
-that folder with the Android file manager, then refresh Settings → Plugins and approve, grant,
-enable, and configure them. Android's installation confirmation and publisher trust remain in
-force. REM never installs plugins automatically. Plugin names include the APK SHA-256; a new
-release leaves previous installers in place. The light APK does not copy installers.
+The complete APK carries the four plugin installers and their catalogue as assets. Nothing is
+copied or installed until the operator activates a plugin in Settings → Plugins. The light APK
+carries no installers and lists only plugins that are already installed.
+
+## Bundled plugin activation
+
+Settings → Plugins shows one catalogue: every plugin bundled with this edition and every installed
+plugin, one entry per plugin ID. Each entry is **Available** (bundled, not installed),
+**Installing**, **Inactive** (installed but not approved, turned off, or waiting for the node),
+**Running**, or **Failed** with the reason and the next step.
+
+`rem-plugins/catalog.json` is the trusted source for a bundled plugin. The release build writes it
+with `tools/bundled-plugin-catalog.py` from the exact APK files it bundles, and REM's own signature
+covers it:
+
+| Field | Source | Use |
+| --- | --- | --- |
+| `pluginId`, `displayName`, `version` | plugin manifest | catalogue entry |
+| `packageName`, `versionCode` | APK | install plan; a newer installed version is never replaced |
+| `asset`, `sha256` | APK bytes | installer is copied and verified before Android sees it |
+| `signerFingerprint` | APK signature | the bundled installer never replaces a copy from another publisher, and the profile's grants apply only to this signer |
+| `summary`, `access`, `consents` | activation profile | plain-language decisions shown to the operator |
+| `defaults` | activation profile | configuration applied on the first activation only |
+| `health` | activation profile | which state fields prove its listener is up |
+
+A plugin opts in by adding `plugins/<name>/activation-profile.json`; Watch Status is the first.
+Plugin-specific behaviour belongs in that profile, not in the catalogue code.
+
+**Activate** does, in order:
+
+1. If the plugin is not installed, or the bundled version is newer, REM verifies the installer's
+   SHA-256 and opens Android's installer. Android asks for confirmation (and, once, for permission
+   to install apps from REM). Cancelling leaves everything as it was and Activate can be retried.
+2. REM rediscovers plugins. If the plugin's publisher is not approved yet, REM shows whether the
+   signature matches the bundled publisher, what the plugin will read, and any optional access.
+   Declining approves and grants nothing.
+3. On approval REM approves the publisher, grants the profile's `access` capabilities plus those of
+   each option the operator ticked, and, only after a new installation, sends the profile's
+   `defaults` to the plugin as one `update` request over the
+   [configuration contract](#configuration-web-ui). An update or a reactivation never sends
+   defaults, so settings and pairing are kept.
+4. REM enables the plugin. It starts with the REM node; if the node is stopped the entry offers
+   **Start REM node**.
+5. For a profile with `health`, REM asks the plugin for its state and reports Running only when its
+   listener is up. A disabled server, a stopped node and a bind failure are reported separately.
+
+**Deactivate** turns the plugin off and keeps its approval, grants, settings and pairing.
+**Uninstall plugin** opens Android's uninstall confirmation. The existing publisher checks are
+unchanged: a certificate change still revokes the session and grants. Plugins installed from
+elsewhere, including a copy of a bundled plugin signed by someone else, are activated through the
+same screen; REM then says it cannot vouch for the publisher and grants nothing by default.
+
+Activation needs `REQUEST_INSTALL_PACKAGES`, which only the edition built with `bundledPluginsDir`
+declares.
 
 goTenna Mesh is beta software. Its APK label, REM plugin name and configuration screen identify
 it as Beta; public forwarding stays off until the user explicitly enables it and grants access.
@@ -277,7 +326,7 @@ bash tools/build-offline-release.sh
 Keep signing passwords and keys outside version control. The script builds the three bundled REM
 plugins, builds the ATN Rust and Android APK using the locally built REM SDK, signs the ATN APK,
 and builds both REM APK variants plus the signed Light AAB. It verifies APK signatures and ZIP alignment, plugin package IDs, the REM signer,
-and equality of bundled and standalone APK bytes before writing `output/offline-release-<version>`.
+the catalogue, and equality of bundled and standalone APK bytes before writing `output/offline-release-<version>`.
 It does not publish, install, or verify real hardware. Android version codes must increase for
 updates, and all plugin signing keys must remain consistent across releases. REM host fingerprints
 are derived from the actual signed light APK and applied to all plugin builds.

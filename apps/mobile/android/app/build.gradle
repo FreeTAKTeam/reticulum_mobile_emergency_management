@@ -60,6 +60,9 @@ android {
         buildConfigField "boolean", "ENABLE_WEBVIEW_DEBUGGING", enableWebViewDebugging.toString()
         buildConfigField "boolean", "ENABLE_ADB_TEST_CONTROL", enableAdbTestControl.toString()
         manifestPlaceholders["enableAdbTestControl"] = enableAdbTestControl.toString()
+        manifestPlaceholders["bundledPluginInstallPermission"] = bundledPluginsDir
+            ? "android.permission.REQUEST_INSTALL_PACKAGES"
+            : "network.reticulum.emergency.permission.NO_BUNDLED_PLUGINS"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         if (!abiFiltersList.isEmpty()) {
             ndk {

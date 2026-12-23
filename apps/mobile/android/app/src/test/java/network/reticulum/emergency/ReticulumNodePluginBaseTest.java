@@ -14,8 +14,12 @@ public class ReticulumNodePluginBaseTest {
     @Test
     public void concretePluginInheritsSharedLifecycle() throws Exception {
         assertEquals(
-            ReticulumNodeLibraryPluginApi.class,
+            ReticulumNodeBundledPluginApi.class,
             ReticulumNodePlugin.class.getSuperclass()
+        );
+        assertEquals(
+            ReticulumNodeLibraryPluginApi.class,
+            ReticulumNodeBundledPluginApi.class.getSuperclass()
         );
         assertEquals(
             ReticulumNodeChecklistPluginApi.class,
@@ -83,7 +87,7 @@ public class ReticulumNodePluginBaseTest {
             .filter(method -> method.isAnnotationPresent(PluginMethod.class))
             .count();
 
-        assertEquals(133L, methodCount);
+        assertEquals(138L, methodCount);
         for (String name : new String[] { "listLocalPropagation", "getLocalPropagationConfig" }) {
             assertTrue(ReticulumNodePlugin.class.getMethod(name, PluginCall.class)
                 .isAnnotationPresent(PluginMethod.class));

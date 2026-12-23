@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { PhCaretRight as CaretRight } from "@phosphor-icons/vue";
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import SettingsPage from "../../components/settings/SettingsPage.vue";
-import { useNodeStore } from "../../stores/nodeStore";
+import { usePluginCatalogueStore } from "../../stores/pluginCatalogueStore";
 
-const nodeStore = useNodeStore();
+const catalogue = usePluginCatalogueStore();
 const refreshing = ref(false);
 const feedback = ref("");
 
@@ -14,44 +14,40 @@ async function refresh(): Promise<void> {
   refreshing.value = true;
   feedback.value = "";
   try {
-    await nodeStore.refreshPluginProjection(true);
+    await catalogue.refresh();
   } catch (error: unknown) {
     feedback.value = error instanceof Error ? error.message : String(error);
   } finally {
     refreshing.value = false;
   }
 }
+
+onMounted(refresh);
 </script>
 
 <template>
   <SettingsPage title="Plugins" description="Android plugin apps that extend REM.">
     <section class="panel settings-card" data-testid="plugin-settings-panel">
       <p class="section-note">
-        Plugin APKs are installed separately. Android permissions belong to the plugin app;
-        each plugin's page controls what it may do inside REM.
-      </p>
-      <p class="section-note">
-        In the complete edition, installers are saved in Downloads → REM Plugins. Open the
-        file manager to install the plugins you want, then refresh this list.
+        Plugins are separate Android apps. Open one and choose Activate: REM installs the copy
+        included with this edition, asks what it may do, and starts it with the node.
       </p>
       <div class="actions">
         <button type="button" :disabled="refreshing" @click="refresh">Refresh installed plugins</button>
       </div>
       <p v-if="feedback" class="feedback" role="status">{{ feedback }}</p>
-      <nav v-if="nodeStore.plugins.length" class="settings-rows" aria-label="Installed plugins">
+      <nav v-if="catalogue.entries.length" class="settings-rows" aria-label="Plugins">
         <RouterLink
-          v-for="plugin in nodeStore.plugins"
-          :key="plugin.pluginId"
-          :to="{ name: 'settings-plugin-detail', params: { pluginId: plugin.pluginId } }"
+          v-for="entry in catalogue.entries"
+          :key="entry.pluginId"
+          :to="{ name: 'settings-plugin-detail', params: { pluginId: entry.pluginId } }"
           class="settings-row"
         >
           <span class="settings-row-copy">
-            <strong>{{ plugin.displayName }}</strong>
-            <small>
-              Version {{ plugin.version }} · {{ !plugin.trusted ? "publisher not approved" : plugin.enabled ? "enabled" : "disabled" }}
-            </small>
+            <strong>{{ entry.displayName }}</strong>
+            <small>Version {{ entry.version }} · {{ entry.detail }}</small>
           </span>
-          <span class="status-pill">{{ plugin.state }}</span>
+          <span class="status-pill">{{ entry.status }}</span>
           <CaretRight :size="18" aria-hidden="true" />
         </RouterLink>
       </nav>
