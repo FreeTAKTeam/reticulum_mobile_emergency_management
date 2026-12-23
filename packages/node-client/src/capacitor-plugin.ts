@@ -57,6 +57,11 @@ export interface ReticulumNodePlugin {
     capabilities: PluginCapabilityRecord;
   }): Promise<void>;
   openPluginConfiguration(options: { pluginId: string }): Promise<void>;
+  listBundledPlugins(): Promise<{ items: Record<string, unknown>[] }>;
+  installBundledPlugin(options: { pluginId: string }): Promise<{ installed: boolean }>;
+  applyBundledPluginDefaults(options: { pluginId: string; consents: string[] }): Promise<void>;
+  checkBundledPluginHealth(options: { pluginId: string }): Promise<Record<string, unknown>>;
+  uninstallPlugin(options: { packageName: string }): Promise<{ uninstalled: boolean }>;
   listPluginSensors(): Promise<{ items: Record<string, unknown>[] }>;
   listMapMarkerSymbols(): Promise<{ items?: unknown }>;
   getSensorOrigins(): Promise<unknown>;

@@ -24,12 +24,13 @@ import type {
   HouseholdMode, HouseholdSituation, HouseholdSituationRecord,
 } from "./contracts-domain";
 import type { MapMarkerClient, PluginMapSessionClient } from "./contracts-map-markers";
+import type { BundledPluginClient } from "./contracts-bundled-plugins";
 
 export type ChecklistDeleteOptions = {
   deleteRemote?: boolean;
 };
 
-export interface ReticulumNodeClient extends MapMarkerClient, PluginMapSessionClient, SensorGeometryClient {
+export interface ReticulumNodeClient extends MapMarkerClient, PluginMapSessionClient, SensorGeometryClient, BundledPluginClient {
   start(config: NodeConfig): Promise<void>;
   stop(): Promise<void>;
   restart(config: NodeConfig): Promise<void>;

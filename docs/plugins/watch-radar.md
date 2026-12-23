@@ -16,6 +16,39 @@ Runtime source sessions and in-flight tickets remain process-local and separate 
 
 The host currently enforces changed grants on the next operation and does not proactively notify this plugin of a grant-only change. Every radar success therefore depends on fresh authorized host operations; no radar location cache is served. `PermissionDenied` revokes the current pairing, including durable storage. Late permission failures from a retired runtime ticket cannot revoke a replacement pairing or restarted session. The phone/watch path clears contacts for authentication/configuration denial, while temporary transport failures may retain a visibly aged snapshot.
 
+## Pairing contract v1
+
+Watch Status 1.2.0 lets REM Sync pair without copying the credential. The manual pairing above is
+unchanged and both lead to the same saved credential. The routes exist only on the loopback server.
+
+1. The operator opens the plugin's settings and presses **Start pairing**. This opens a 120-second
+   window. Nothing can be requested outside it.
+2. The Side Service creates a random secret, keeps it, and sends
+   `GET /northbound/watch/pair/v1/request` with `X-REM-Pair-Verifier: <sha256(secret) as 64 hex>`.
+   The reply is `{protocolVersion:1, requestId, expiresAtUnixMs}`. Only the first request in a
+   window is accepted; later ones get 409 `PairingBusy`.
+3. Both sides show the same six digits: the first four bytes of
+   `SHA-256("<verifier>:<requestId>")` as a big-endian unsigned integer, modulo 1,000,000,
+   zero-padded. The operator compares them and presses **Approve** or **Cancel pairing**.
+4. The Side Service polls `GET /northbound/watch/pair/v1/result` with `X-REM-Pair-Request:
+   <requestId>` and `X-REM-Pair-Secret: <secret>`. It gets `{status:"pending"}` until the operator
+   decides, then once `{status:"approved", credential}`. The credential is the bearer token for
+   the radar route. Collecting it closes the window, so a replay gets 403 `PairingClosed`.
+
+Approval is bound to the request the operator saw: approving a different `requestId` fails with
+`PairingRequestChanged`, and the result is released only to the holder of the secret behind the
+verifier (401 `Unauthorized` otherwise). Expiry, cancellation, a stopped plugin and a missing
+window all answer 403 `PairingClosed`; a malformed verifier answers 400 `InvalidRequest`. Errors use
+the radar error body. The routes require custom headers and grant no CORS, so a web page on the
+phone cannot drive them. The credential stays on the phone and is never logged.
+
+Approving turns on radar access if it was off. Radar still needs REM's `mapObserverRead` and
+`mapNearbyRead` grants. Approval is refused until REM grants location and nearby-marker access.
+**Forget pairing** revokes the credential for every paired watch.
+
+The contract is defined from the phone side and has unit and loopback HTTP tests only. The watch
+side (FreeTAKTeam/rem-tactical-trex2#3) and a physical T-Rex 2 run are still required.
+
 ## HTTP contract v1
 
 Send `GET /northbound/watch/radar` with `Authorization: Bearer <pairing-code>` and `X-REM-Radar-Request: <request-id>`. IDs contain 1–64 ASCII letters, digits, underscores or hyphens. Credentials are never query parameters. No CORS permission is provided. Responses include `Cache-Control: no-store`.

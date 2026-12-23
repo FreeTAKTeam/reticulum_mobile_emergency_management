@@ -26,6 +26,7 @@ public final class WatchStatusPluginService extends RemPluginService {
     private final HostRequestBroker requests = new HostRequestBroker();
     private RadarAccess radarAccess;
     private RadarProvider radar;
+    private PairingWindow pairing;
     private volatile IRemPluginHost host;
     private volatile long generation;
     private volatile JSONObject latestSnapshot;
@@ -43,6 +44,7 @@ public final class WatchStatusPluginService extends RemPluginService {
         super.onCreate();
         settings = new WatchStatusSettings(this);
         radarAccess = new RadarAccess(settings);
+        pairing = new PairingWindow(System::currentTimeMillis, settings::read);
         radar = new RadarProvider(requests, radarAccess, System::currentTimeMillis, SystemClock::elapsedRealtime);
     }
 
@@ -79,6 +81,7 @@ public final class WatchStatusPluginService extends RemPluginService {
         host = null;
         generation++;
         radarAccess.pause();
+        pairing.close();
         requests.stop();
         latestSnapshot = null;
         latestSnapshotAtMs = 0;
@@ -118,19 +121,66 @@ public final class WatchStatusPluginService extends RemPluginService {
             } else if ("action".equals(request.optString("type")) && "radar.forget".equals(request.optString("action"))) {
                 settings.update(new JSONObject().put("radarEnabled", false));
                 applySettings();
+            } else if ("action".equals(request.optString("type")) && "pair.open".equals(request.optString("action"))) {
+                if (host == null || !server.isRunning()) throw new IllegalStateException("Start REM and enable the server first");
+                pairing.open();
+            } else if ("action".equals(request.optString("type")) && "pair.approve".equals(request.optString("action"))) {
+                approveWhenGranted(request.optString("requestId"), callback);
+                return;
+            } else if ("action".equals(request.optString("type")) && "pair.cancel".equals(request.optString("action"))) {
+                pairing.close();
             }
-            final JSONObject state = settings.json(server.isRunning(), server.bindError(), snapshotAgeMs());
-            final JSONObject session = radarAccess.configuration();
-            for (String key : new String[] { "radarToken", "radarSessionActive", "radarPairingPersistent" }) {
-                state.put(key, session.get(key));
-            }
-            callback.onResponse(state.toString());
+            sendState(callback);
         } catch (Exception error) {
-            try {
-                callback.onResponse(new JSONObject().put("type", "validationError").put("message", error.getMessage()).toString());
-            } catch (Exception callbackError) {
-                Log.w(TAG, "Failed to return configuration validation error", callbackError);
-            }
+            sendError(callback, error);
+        }
+    }
+
+    /** Asynchronous because Binder delivers no host reply until the oneway configuration call returns. */
+    private void approveWhenGranted(String requestId, IRemPluginConfigurationCallback callback) throws Exception {
+        final JSONObject nearby = new JSONObject().put("radiusM", 500).put("limit", 1);
+        requests.request("map.observer.snapshot", new JSONObject())
+            .thenCompose(observer -> requests.request("map.markers.nearby", nearby))
+            .whenComplete((markers, error) -> {
+                synchronized (WatchStatusPluginService.this) {
+                    try {
+                        if (error != null) {
+                            final Throwable cause = error.getCause();
+                            throw new IllegalStateException(cause instanceof RadarFailure && "PermissionDenied".equals(((RadarFailure) cause).code)
+                                ? "In REM, allow this plugin to read this device's location and nearby map markers, then approve again"
+                                : "REM did not answer. Try again.");
+                        }
+                        pairing.approve(requestId);
+                        // Approving a watch is the consent for radar; no server restart, so its poll survives.
+                        if (!settings.radarEnabled()) settings.update(new JSONObject().put("radarEnabled", true));
+                        radarAccess.resume();
+                        sendState(callback);
+                    } catch (Exception failure) {
+                        sendError(callback, failure);
+                    }
+                }
+            });
+    }
+
+    private void sendState(IRemPluginConfigurationCallback callback) throws Exception {
+        final JSONObject state = settings.json(server.isRunning(), server.bindError(), snapshotAgeMs());
+        final JSONObject session = radarAccess.configuration();
+        for (String key : new String[] { "radarToken", "radarSessionActive", "radarPairingPersistent" }) {
+            state.put(key, session.get(key));
+        }
+        final JSONObject window = pairing.configuration();
+        for (java.util.Iterator<String> keys = window.keys(); keys.hasNext();) {
+            final String key = keys.next();
+            state.put(key, window.get(key));
+        }
+        callback.onResponse(state.toString());
+    }
+
+    private static void sendError(IRemPluginConfigurationCallback callback, Exception error) {
+        try {
+            callback.onResponse(new JSONObject().put("type", "validationError").put("message", error.getMessage()).toString());
+        } catch (Exception callbackError) {
+            Log.w(TAG, "Failed to return configuration validation error", callbackError);
         }
     }
 
@@ -138,7 +188,7 @@ public final class WatchStatusPluginService extends RemPluginService {
         if (!settings.radarEnabled()) radarAccess.revoke();
         else if (host != null && settings.enabled()) radarAccess.resume();
         else radarAccess.pause();
-        server.apply(host != null && settings.enabled(), settings.port(), this::currentPayload, radar);
+        server.apply(host != null && settings.enabled(), settings.port(), this::currentPayload, radar, pairing);
     }
 
     private synchronized void requestSnapshot() {

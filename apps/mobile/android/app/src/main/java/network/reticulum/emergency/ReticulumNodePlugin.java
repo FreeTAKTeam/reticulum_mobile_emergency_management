@@ -17,7 +17,7 @@ import com.getcapacitor.annotation.Permission;
         )
     }
 )
-public class ReticulumNodePlugin extends ReticulumNodeLibraryPluginApi {
+public class ReticulumNodePlugin extends ReticulumNodeBundledPluginApi {
 
     @PluginMethod
     public void getEams(PluginCall call) {

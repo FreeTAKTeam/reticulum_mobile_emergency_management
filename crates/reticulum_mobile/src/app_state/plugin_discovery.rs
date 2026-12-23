@@ -52,7 +52,11 @@ impl AppStateStore {
             } else if !enabled {
                 "Disabled"
             } else {
-                "Stopped"
+                // Rediscovery is not a restart: keep what the host last reported for a plugin that stays enabled.
+                previous
+                    .map(|plugin| plugin.state.as_str())
+                    .filter(|state| matches!(*state, "Binding" | "Running" | "Failed"))
+                    .unwrap_or("Stopped")
             };
             let record = InstalledPluginRecord {
                 discovered: item,
@@ -60,7 +64,9 @@ impl AppStateStore {
                 trusted,
                 enabled,
                 granted_capabilities: granted,
-                diagnostic: None,
+                diagnostic: previous
+                    .filter(|_| state == "Failed")
+                    .and_then(|plugin| plugin.diagnostic.clone()),
                 updated_at_ms,
             };
             write_plugin_tx(&transaction, &record)?;

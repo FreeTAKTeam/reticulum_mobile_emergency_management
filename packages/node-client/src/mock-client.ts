@@ -1,3 +1,4 @@
+import type { BundledPluginHealth, BundledPluginRecord } from "./contracts-bundled-plugins";
 import type { AnnounceClass, AnnounceDestinationKind, AnnounceRecord, AppSettingsRecord, ChecklistDeleteOptions, ChecklistRecord, ChecklistTemplateRecord, ConversationRecord, EamProjectionRecord, EamReadinessSummaryRecord, EamTeamSummaryRecord, EventProjectionRecord, HubDirectoryUpdatedEvent, InstalledPluginRecord, LegacyImportPayload, LogLevel, MessageRecord, NodeClientEvents, NodeConfig, NodeStatus, OperationalSummary, PacketSendOptions, PeerRecord, PluginCapabilityRecord, PluginSensorRecord, ReticulumNodeClient, RnodeBleDeviceRecord, RnodeBlePairResult, RnodeBluetoothDeviceRecord, RnodeBluetoothMode, RnodeUsbDeviceRecord, RnodeUsbPairResult, SavedPeerRecord, SendLxmfRequest, SosAlertRecord, SosAudioRecord, SosDeviceTelemetryRecord, SosLocationRecord, SosSettingsRecord, SosStatusRecord, SosTriggerSource, SyncStatus, TelemetryPositionRecord } from "./contracts";
 import { DEFAULT_NODE_CONFIG, browserRuntimeReadiness, countConnectedSavedPeers, randomHex32 } from "./client-defaults";
 import { DEFAULT_SOS_SETTINGS, DEFAULT_SOS_STATUS } from "./client-config-converters";
@@ -352,6 +353,11 @@ export class MockReticulumNodeClient extends InMemoryProjectionClient implements
     _capabilities: PluginCapabilityRecord,
   ): Promise<void> {}
   async openPluginConfiguration(_pluginId: string): Promise<void> {}
+  async listBundledPlugins(): Promise<BundledPluginRecord[]> { return []; }
+  async installBundledPlugin(_pluginId: string): Promise<boolean> { return false; }
+  async applyBundledPluginDefaults(_pluginId: string, _consents: string[]): Promise<void> {}
+  async checkBundledPluginHealth(_pluginId: string): Promise<BundledPluginHealth> { return { enabled: false, running: false, error: "" }; }
+  async uninstallPlugin(_packageName: string): Promise<boolean> { return false; }
   async listPluginSensors(): Promise<PluginSensorRecord[]> { return []; }
 
   async listPeers(): Promise<PeerRecord[]> {

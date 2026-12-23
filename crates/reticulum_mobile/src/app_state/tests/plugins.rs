@@ -326,3 +326,35 @@ fn plugin_publisher_approval_does_not_authorize_history_only_match() {
         .expect("rotated plugin")
         .trusted);
 }
+
+#[test]
+fn rediscovery_keeps_the_runtime_state_of_an_enabled_plugin() {
+    let storage_dir = test_storage_dir("plugin-rediscovery-state");
+    let store = AppStateStore::new(storage_dir.to_str()).expect("store");
+    let fingerprint = "ab".repeat(32);
+    let discovered = [discovered_plugin(fingerprint.as_str())];
+    let id = "org.freetakteam.rem.plugin.test";
+    store.sync_discovered_plugins(&discovered).expect("discover");
+    store
+        .approve_plugin_publisher(id, Some("Test Publisher"))
+        .expect("approve publisher");
+    store.set_plugin_enabled(id, true).expect("enable plugin");
+    store
+        .set_plugin_runtime_state(id, "Running", None)
+        .expect("running");
+
+    store.sync_discovered_plugins(&discovered).expect("rediscover");
+    let state = |store: &AppStateStore| store.get_plugin(id).expect("lookup").expect("plugin");
+    assert_eq!(state(&store).state, "Running");
+
+    store
+        .set_plugin_runtime_state(id, "Failed", Some("bind refused".to_string()))
+        .expect("failed");
+    store.sync_discovered_plugins(&discovered).expect("rediscover");
+    assert_eq!(state(&store).state, "Failed");
+    assert_eq!(state(&store).diagnostic.as_deref(), Some("bind refused"));
+
+    store.set_plugin_enabled(id, false).expect("disable plugin");
+    store.sync_discovered_plugins(&discovered).expect("rediscover");
+    assert_eq!(state(&store).state, "Disabled");
+}
