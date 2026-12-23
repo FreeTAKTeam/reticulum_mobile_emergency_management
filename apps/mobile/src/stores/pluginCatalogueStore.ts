@@ -59,6 +59,12 @@ export const usePluginCatalogueStore = defineStore("pluginCatalogue", () => {
     return busy(pluginId, async () => {
       const installed = await (await nodeStore.bundledPluginClient()).installBundledPlugin(pluginId);
       await refresh();
+      // Returning from Android's installer sets off a burst of refreshes, and discovery can lose its turn.
+      const discovered = () => entry(pluginId)?.installed?.version === entry(pluginId)?.bundled?.version;
+      for (let attempt = 1; installed && !discovered() && attempt < HEALTH_ATTEMPTS; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, HEALTH_INTERVAL_MS));
+        await refresh();
+      }
       return installed;
     });
   }

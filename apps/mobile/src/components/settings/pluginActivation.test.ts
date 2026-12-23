@@ -8,6 +8,7 @@ const ID = "org.example.watch";
 const { client, nodeStore } = vi.hoisted(() => {
   const client = {
     listBundledPlugins: vi.fn(),
+    installBundledPlugin: vi.fn(),
     applyBundledPluginDefaults: vi.fn(),
     checkBundledPluginHealth: vi.fn(),
   };
@@ -64,6 +65,25 @@ describe("plugin activation", () => {
     await catalogue.activate(ID, ["nearby"]);
     expect(nodeStore.approvePluginPublisher).toHaveBeenCalledWith(ID);
     expect(nodeStore.grantPluginCapabilities).not.toHaveBeenCalled();
+  });
+
+  it("keeps looking for a plugin that Android installed but discovery missed", async () => {
+    vi.useFakeTimers();
+    nodeStore.plugins = [];
+    // The mocked node store is not reactive, so each listing returns a new array to recompute the catalogue.
+    const offer = await client.listBundledPlugins();
+    client.listBundledPlugins.mockImplementation(async () => [...offer]);
+    const catalogue = usePluginCatalogueStore();
+    client.installBundledPlugin.mockResolvedValue(true);
+    nodeStore.refreshPluginProjection.mockImplementation(async () => {
+      if (nodeStore.refreshPluginProjection.mock.calls.length < 3) return;
+      nodeStore.plugins = [{ pluginId: ID, displayName: "Watch", version: "1.0.0", state: "Untrusted" }];
+    });
+    const installed = catalogue.install(ID);
+    await vi.runAllTimersAsync();
+    expect(await installed).toBe(true);
+    expect(nodeStore.refreshPluginProjection).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
   });
 
   it("leaves trust and grants alone when no decision was shown", async () => {
