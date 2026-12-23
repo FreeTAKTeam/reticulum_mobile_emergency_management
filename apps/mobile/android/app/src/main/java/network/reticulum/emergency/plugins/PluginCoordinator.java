@@ -267,7 +267,8 @@ public final class PluginCoordinator implements AutoCloseable {
         }
 
         void bind() {
-            if (!active || !nodeRunning) {
+            // A dead process reports twice and schedules two retries; a second bind would leave the state at Binding.
+            if (!active || !nodeRunning || bound) {
                 return;
             }
             setState("Binding", null);

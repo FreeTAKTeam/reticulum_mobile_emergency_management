@@ -30,6 +30,16 @@ import org.robolectric.annotation.LooperMode;
 @Config(sdk = 28, manifest = Config.NONE, shadows = PluginCoordinatorThreadingTest.BridgeShadow.class)
 @LooperMode(LooperMode.Mode.PAUSED)
 public final class PluginCoordinatorThreadingTest {
+    private static final Class<?> CONNECTION = connectionType();
+
+    private static Class<?> connectionType() {
+        try {
+            return Class.forName(PluginCoordinator.class.getName() + "$PluginConnection");
+        } catch (ClassNotFoundException error) {
+            throw new AssertionError(error);
+        }
+    }
+
     @Test
     public void blockedDescriptorDoesNotBlockMainAndCannotRestartDisabledPlugin() throws Exception {
         checkBlockedLifecycle(false);
@@ -40,20 +50,44 @@ public final class PluginCoordinatorThreadingTest {
         checkBlockedLifecycle(true);
     }
 
-    private void checkBlockedLifecycle(boolean blockStart) throws Exception {
-        BridgeShadow.running.set(false);
+    @Test
+    public void aProcessDeathReportedTwiceRebindsOnce() throws Exception {
+        BridgeShadow.bindings.set(0);
+        final PluginCoordinator coordinator = runningCoordinator();
+        try {
+            final Object connection = connection(coordinator);
+            ((ServiceConnection) connection).onServiceDisconnected(null);
+            ((android.os.IBinder.DeathRecipient) connection).binderDied();
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.SECONDS);
+            org.junit.Assert.assertEquals(1, BridgeShadow.bindings.get());
+        } finally {
+            coordinator.close();
+        }
+    }
+
+    private static PluginCoordinator runningCoordinator() throws Exception {
         final PluginCoordinator coordinator = new PluginCoordinator(RuntimeEnvironment.getApplication());
         final Field running = PluginCoordinator.class.getDeclaredField("nodeRunning");
         running.setAccessible(true);
         running.set(coordinator, true);
-        final Class<?> type = Class.forName(PluginCoordinator.class.getName() + "$PluginConnection");
-        final Constructor<?> constructor = type.getDeclaredConstructor(PluginCoordinator.class, JSONObject.class);
+        return coordinator;
+    }
+
+    private static Object connection(PluginCoordinator coordinator) throws Exception {
+        final Constructor<?> constructor = CONNECTION.getDeclaredConstructor(PluginCoordinator.class, JSONObject.class);
         constructor.setAccessible(true);
-        final Object connection = constructor.newInstance(coordinator, new JSONObject()
+        return constructor.newInstance(coordinator, new JSONObject()
             .put("pluginId", "test.plugin")
             .put("packageName", "test.plugin")
             .put("serviceClassName", "test.plugin.Service")
             .put("apiMajor", 1).put("apiMinor", 0));
+    }
+
+    private void checkBlockedLifecycle(boolean blockStart) throws Exception {
+        BridgeShadow.running.set(false);
+        final PluginCoordinator coordinator = runningCoordinator();
+        final Class<?> type = CONNECTION;
+        final Object connection = connection(coordinator);
         final BlockingPlugin service = new BlockingPlugin(blockStart);
         try {
             ((ServiceConnection) connection).onServiceConnected(null, service);
@@ -118,7 +152,9 @@ public final class PluginCoordinatorThreadingTest {
     @Implements(value = ReticulumBridge.class, isInAndroidSdk = false)
     public static class BridgeShadow {
         static final AtomicBoolean running = new AtomicBoolean();
+        static final java.util.concurrent.atomic.AtomicInteger bindings = new java.util.concurrent.atomic.AtomicInteger();
         @Implementation protected static int setPluginRuntimeStateJson(String json) throws Exception {
+            if ("Binding".equals(new JSONObject(json).optString("state"))) bindings.incrementAndGet();
             running.set("Running".equals(new JSONObject(json).optString("state")));
             return 0;
         }
