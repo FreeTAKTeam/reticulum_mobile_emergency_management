@@ -19,7 +19,7 @@ const CALLSIGN_PATTERN = /^~([A-Za-z0-9][A-Za-z0-9_-]*)$/;
 const MAX_CALLSIGN_LENGTH = 12;
 const COORDINATE_PATTERN = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
 const ETA_PATTERN = /^(\d{1,4})(?:m|min)?$/i;
-const LANGUAGE_PATTERN = /^@([A-Za-z]{2,3})$/;
+const LANGUAGE_PATTERN = /^@([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*)$/;
 const PAX_PATTERN = /^0*([1-9]\d{0,3})pax$/i;
 const REFERENCE_PATTERN = /^#([A-Za-z0-9][A-Za-z0-9_.-]*)$/;
 const TIMESTAMP_PATTERN = /^@([01]\d|2[0-3])([0-5]\d)$/;
@@ -378,7 +378,7 @@ export function decodeMecpMessage(input: string): DecodedMecpMessage {
     }
     const languageMatch = token.match(LANGUAGE_PATTERN);
     if (languageMatch) {
-      extras.language ??= languageMatch[1].toLowerCase();
+      extras.language ??= languageMatch[1].toLowerCase().replaceAll("_", "-");
       continue;
     }
     const callsignMatch = token.match(CALLSIGN_PATTERN);
