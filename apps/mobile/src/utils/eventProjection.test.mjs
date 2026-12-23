@@ -83,6 +83,14 @@ test("timeline projection parses received compact MECP bodies with details", () 
   assert.equal(timeline.mecp?.details, "Bolle");
 });
 
+test("timeline projection removes an underscore language hint from details", () => {
+  const event = normalizeEvent({ uid: "e1", content: "MECP/3/L04 hi @zh_CN", updatedAt: 1 });
+  const timeline = toTimelineRecord(event);
+
+  assert.equal(timeline.mecp?.details, "hi");
+  assert.ok(timeline.mecp?.extras.includes("@zh-cn"));
+});
+
 test("event type keywords replace stale tags and remove duplicates", () => {
   assert.deepEqual(
     encodeEventTypeKeywords("Medical", ["ops", "ops", "r3akt:event-type:Old"]),
