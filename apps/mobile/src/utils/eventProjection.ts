@@ -152,7 +152,9 @@ function formatMecpDisplayDetails(parsed: DecodedMecpMessage): string {
   if (parsed.extras.etaMinutes !== null) {
     details = details.replace(new RegExp(`\\b${parsed.extras.etaMinutes}(?:m|min)?\\b`, "i"), "");
   }
-  if (parsed.extras.language) details = details.replace(new RegExp(`@${parsed.extras.language}\\b`, "i"), "");
+  if (parsed.extras.language) {
+    details = details.replace(new RegExp(`@${parsed.extras.language.replaceAll("-", "[-_]")}\\b`, "i"), "");
+  }
   if (parsed.extras.timestamp) details = details.replace(`@${parsed.extras.timestamp}`, "");
   if (parsed.extras.callsign) details = details.replace(`~${parsed.extras.callsign}`, "");
   return details.replace(/\s+/g, " ").trim();

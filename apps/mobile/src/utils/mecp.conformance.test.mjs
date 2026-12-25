@@ -28,7 +28,6 @@ const KNOWN_FAILURES = new Set([
   "gps MECP/3/L02 2,5 km",
   "callsign MECP/3/L20 ~DL/OK1ABC",
   "callsign MECP/3/L20 ~W1AW-9",
-  "language MECP/3/L04 @zh_CN",
   "duration MECP/2/R03 2d",
   "duration MECP/2/R03 48h",
   "duration MECP/2/C01 R03 1pax 45",
