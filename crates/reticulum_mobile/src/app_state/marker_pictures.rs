@@ -187,10 +187,7 @@ impl AppStateStore {
         applied.map(|_| ()).map_err(marker_picture_store_error)
     }
 
-    fn marker_picture_row(
-        &self,
-        message_id: &str,
-    ) -> Result<StoredMarkerPicture, NodeError> {
+    fn marker_picture_row(&self, message_id: &str) -> Result<StoredMarkerPicture, NodeError> {
         self.connect()?
             .query_row(
                 "SELECT thumbnail, image_status, requested_at_ms FROM rem_marker_pictures WHERE message_id = ?1",
