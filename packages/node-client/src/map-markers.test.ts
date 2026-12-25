@@ -54,7 +54,8 @@ describe("map marker converters", () => {
       thumbnailWidth: 160,
       thumbnailHeight: 120,
       thumbnailDataUrl: "data:image/jpeg;base64,/9j/",
-      imageStatus: "pending",
+      imageStatus: "requested",
+      imageRetryAtMs: 120_000,
     };
     expect(toMapMarkerRecord({ ...nativeMarker, markerType: "picture", picture }).picture).toEqual({
       ...picture,
@@ -65,6 +66,8 @@ describe("map marker converters", () => {
       picture: { ...picture, thumbnailDataUrl: "javascript:alert(1)" },
     });
     expect(unsafe.picture?.thumbnailDataUrl).toBeUndefined();
+    const answered = { ...picture, imageStatus: "pending", imageRetryAtMs: null };
+    expect(toMapMarkerRecord({ ...nativeMarker, picture: answered }).picture?.imageRetryAtMs).toBeUndefined();
     expect(toMapMarkerRecord(nativeMarker).picture).toBeUndefined();
   });
 

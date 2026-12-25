@@ -29,8 +29,13 @@ export interface MapMarkerPicture {
   thumbnailHeight: number;
   /** Hash-checked thumbnail; absent means draw the picture fallback marker. */
   thumbnailDataUrl?: string;
-  /** `requested`, or RCH's answer: `ok`, `pending`, `unavailable`, `unauthorized`, `invalid`. */
+  /**
+   * `requested`, `failed` (never sent), `no_reply` (no answer in time), or RCH's answer:
+   * `ok`, `pending`, `unavailable`, `unauthorized`, `invalid`.
+   */
   imageStatus?: string;
+  /** While `requested`: when the native runtime starts to report `no_reply`. */
+  imageRetryAtMs?: number;
 }
 
 /** One entry of the backend-owned symbol catalog shared with RCH. */

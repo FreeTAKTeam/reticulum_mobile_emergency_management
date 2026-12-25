@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MapMarkerRecord } from "@reticulum/node-client";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import { useMapMarkersStore } from "../../stores/mapMarkersStore";
 import { hubModeUsesRch } from "../../stores/nodeSettingsModel";
@@ -20,6 +20,8 @@ const preview = computed(() => fullImage.value ?? picture.value?.thumbnailDataUr
 // RCH answers are relayed natively (r3akt-uas #19); this only words them.
 const STATUS_TEXT: Record<string, string> = {
   requested: "Asking RCH for the full image…",
+  failed: "The request did not leave this device. Check the connection to RCH, then try again.",
+  no_reply: "RCH has not answered. You can try again.",
   pending: "RCH has not received the full image from the drone yet.",
   unavailable: "The full image is not available on RCH.",
   unauthorized: "RCH did not allow this device to load the full image.",
@@ -49,6 +51,20 @@ watch(
   },
   { immediate: true },
 );
+
+// The native runtime decides when a request is over; this only asks it again at that moment.
+let retryTimer: number | undefined;
+watch(
+  () => picture.value?.imageRetryAtMs,
+  (retryAtMs) => {
+    window.clearTimeout(retryTimer);
+    if (retryAtMs !== undefined) {
+      retryTimer = window.setTimeout(() => void store.refresh(), Math.max(0, retryAtMs - Date.now()) + 500);
+    }
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => window.clearTimeout(retryTimer));
 
 function load(): void {
   void store.requestPicture(props.marker.objectDestinationHash).catch(() => undefined);

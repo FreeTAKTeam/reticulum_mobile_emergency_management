@@ -47,6 +47,7 @@ function toMapMarkerPicture(raw: unknown): MapMarkerPicture | undefined {
     thumbnailHeight: finiteNumber(picture.thumbnailHeight),
     thumbnailDataUrl: dataUrl?.startsWith("data:image/") ? dataUrl : undefined,
     imageStatus: optionalText(picture.imageStatus),
+    imageRetryAtMs: typeof picture.imageRetryAtMs === "number" ? picture.imageRetryAtMs : undefined,
   };
 }
 
