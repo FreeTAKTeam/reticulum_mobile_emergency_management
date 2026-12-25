@@ -3,11 +3,15 @@
 pub(crate) const MARKER_PICTURE_GET_PREFIX: &str = "marker-picture-get-";
 
 /// The `mission.marker.picture.get` command for picture `message_id`. The
-/// picture ID also goes in `correlation_id`, which RCH echoes on every
-/// answer, including rejections that carry no `message_id`.
-fn marker_picture_get_fields(identity_hex: &str, message_id: &str) -> Result<Vec<u8>, NodeError> {
+/// picture ID also goes in `correlation_id`. Hubs without RCH #346 answer
+/// with the command ID there, so the receiver matches on `command_id` first.
+fn marker_picture_get_fields(
+    identity_hex: &str,
+    message_id: &str,
+    command_id: &str,
+) -> Result<Vec<u8>, NodeError> {
     let command = r3akt_profile_rch::MissionCommandEnvelope {
-        command_id: format!("{MARKER_PICTURE_GET_PREFIX}{}", map_marker_command_id()),
+        command_id: command_id.to_string(),
         source: r3akt_profile_rch::RchSource::new(identity_hex),
         timestamp: r3akt_map_core::time::iso8601_from_unix_ms(crate::numeric::u64_to_i64_saturating(
             now_ms(),
@@ -46,7 +50,8 @@ impl Node {
     /// Sends `mission.marker.picture.get` to the configured RCH hub over a
     /// link (LXMF direct delivery). Autonomous REM never asks RCH for the
     /// full image. The answer arrives later in field 10 and updates the
-    /// marker projection.
+    /// marker projection. A request that cannot be sent, or that gets no
+    /// answer in time, can be made again.
     pub(crate) fn request_map_marker_picture(&self, object_destination_hash: String) -> Result<(), NodeError> {
         let (identity_hex, message_id, hub) = {
             let inner = self.inner.lock().map_err(|error| {
@@ -69,22 +74,36 @@ impl Node {
                 .clone();
             (identity_hex, message_id, hub)
         };
-        let fields = marker_picture_get_fields(&identity_hex, &message_id)?;
-        self.queue_bytes_with_class(
+        let command_id = format!("{MARKER_PICTURE_GET_PREFIX}{}", map_marker_command_id());
+        let fields = marker_picture_get_fields(&identity_hex, &message_id, &command_id)?;
+        // Stored before it is queued: the send can fail within milliseconds.
+        self.with_app_state(|app_state, bus| {
+            let now = crate::numeric::u64_to_i64_saturating(now_ms());
+            app_state.start_marker_picture_request(&message_id, &command_id, now)?;
+            if let Some(invalidation) = app_state.invalidate_marker_picture(&message_id)? {
+                emit_projection_invalidation(bus, invalidation);
+            }
+            Ok(())
+        })?;
+        let queued = self.queue_bytes_with_class(
             hub,
             b"Picture request".to_vec(),
             Some(fields),
             // DirectOnly is LXMF direct delivery: it opens (or reuses) a link to RCH.
             SendMode::DirectOnly {},
             OutboundTrafficClass::Event {},
-        )?;
-        self.with_app_state(|app_state, bus| {
-            app_state.set_marker_picture_image(&message_id, "requested", None)?;
-            if let Some(invalidation) = app_state.invalidate_marker_picture(&message_id)? {
-                emit_projection_invalidation(bus, invalidation);
-            }
-            Ok(())
-        })
+        );
+        if queued.is_err() {
+            self.with_app_state(|app_state, bus| {
+                app_state.fail_marker_picture_request(&command_id)?;
+                if let Some(invalidation) = app_state.invalidate_marker_picture(&message_id)? {
+                    emit_projection_invalidation(bus, invalidation);
+                }
+                Ok(())
+            })?;
+        }
+        // The runtime reports a later send failure, see `fail_unsent_marker_picture_request`.
+        queued.map(|_| ())
     }
 }
 

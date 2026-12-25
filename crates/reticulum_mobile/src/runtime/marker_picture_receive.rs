@@ -39,12 +39,21 @@ pub(crate) fn store_received_marker_picture_thumbnail(app_state: &AppStateStore,
     }
 }
 
-/// One RCH answer to REM's picture request: `(message_id, status, image)`.
-/// `status` is `ok`, `pending`, `unavailable`, `unauthorized`, or `invalid`
-/// when the image does not match its announced SHA-256.
-pub(crate) fn marker_picture_answers(
-    fields_bytes: &[u8],
-) -> Vec<(String, String, Option<Vec<u8>>)> {
+/// One RCH answer to REM's picture request.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct MarkerPictureAnswer {
+    /// REM's own ID of the request.
+    pub(crate) command_id: String,
+    /// The picture ID, when the answer carries one.
+    pub(crate) message_id: Option<String>,
+    /// `ok`, `pending`, `unavailable`, `unauthorized`, or `invalid` when the
+    /// image does not match its announced SHA-256.
+    pub(crate) status: String,
+    pub(crate) image: Option<Vec<u8>>,
+}
+
+/// The answers to REM's picture requests in one message from the hub.
+pub(crate) fn marker_picture_answers(fields_bytes: &[u8]) -> Vec<MarkerPictureAnswer> {
     use r3akt_map_core::marker_picture::{image_field, message_id, sha256_hex, FIELD_IMAGE_KEY};
     let Ok(results) = r3akt_profile_rch::decode_results(fields_bytes) else {
         return Vec::new();
@@ -58,15 +67,25 @@ pub(crate) fn marker_picture_answers(
                 .starts_with(crate::node::MARKER_PICTURE_GET_PREFIX)
                 && result.status != r3akt_profile_rch::CommandResultStatus::Accepted
         })
-        .filter_map(|result| {
-            let id = message_id(result.correlation_id.as_deref()?).ok()?;
+        .map(|result| {
             let text = |key: &str| result.result.get(key).and_then(serde_json::Value::as_str);
+            // Hubs without RCH #346 put the command ID in `correlation_id`.
+            let picture_id = [result.correlation_id.as_deref(), text("message_id")]
+                .into_iter()
+                .flatten()
+                .find_map(|id| message_id(id).ok());
             let status = text("status")
                 .or(result.reason_code.as_deref())
                 .unwrap_or("unavailable")
                 .to_ascii_lowercase();
+            let answer = |status: String, image| MarkerPictureAnswer {
+                command_id: result.command_id.clone(),
+                message_id: picture_id.clone(),
+                status,
+                image,
+            };
             if status != "ok" {
-                return Some((id, status, None));
+                return answer(status, None);
             }
             let image = fields
                 .as_ref()
@@ -75,10 +94,10 @@ pub(crate) fn marker_picture_answers(
                 .filter(|data| {
                     text("sha256").is_some_and(|sha| sha.eq_ignore_ascii_case(&sha256_hex(data)))
                 });
-            Some(match image {
-                Some(image) => (id, status, Some(image)),
-                None => (id, "invalid".to_string(), None),
-            })
+            match image {
+                Some(image) => answer(status, Some(image)),
+                None => answer("invalid".to_string(), None),
+            }
         })
         .collect()
 }
@@ -103,17 +122,67 @@ fn persist_received_marker_picture_answer(
         return false;
     }
     let answers = marker_picture_answers(fields_bytes);
-    for (message_id, status, image) in &answers {
-        info!("[lxmf][marker] picture answer message_id={message_id} status={status}");
-        let stored = state
-            .app_state
-            .set_marker_picture_image(message_id, status, image.as_deref())
-            .and_then(|()| state.app_state.invalidate_marker_picture(message_id));
-        match stored {
-            Ok(Some(invalidation)) => bus.emit(NodeEvent::ProjectionInvalidated { invalidation }),
-            Ok(None) => {}
-            Err(error) => warn!("[lxmf][marker] picture answer not stored: {error}"),
-        }
+    for answer in &answers {
+        let stored = store_marker_picture_answer(&state.app_state, answer);
+        emit_marker_picture_change(state, bus, stored);
     }
     !answers.is_empty()
+}
+
+/// Stores one answer and returns the picture it is about. REM's own request
+/// names the picture; an answer to an earlier request must name it itself.
+pub(crate) fn store_marker_picture_answer(
+    app_state: &AppStateStore,
+    answer: &MarkerPictureAnswer,
+) -> Result<Option<String>, NodeError> {
+    let requested = app_state.marker_picture_for_request(&answer.command_id)?;
+    let Some(message_id) = requested.or_else(|| answer.message_id.clone()) else {
+        info!(
+            "[lxmf][marker] picture answer to an earlier request ignored command={} status={}",
+            answer.command_id, answer.status
+        );
+        return Ok(None);
+    };
+    info!(
+        "[lxmf][marker] picture answer message_id={message_id} status={}",
+        answer.status
+    );
+    app_state.apply_marker_picture_answer(
+        &message_id,
+        &answer.command_id,
+        &answer.status,
+        answer.image.as_deref(),
+    )?;
+    Ok(Some(message_id))
+}
+
+/// A picture request that could not be sent must not wait for an answer that
+/// cannot come (REM #352).
+fn fail_unsent_marker_picture_request(
+    state: &NodeRuntimeState,
+    bus: &EventBus,
+    command_id: Option<&str>,
+) {
+    if let Some(command_id) =
+        command_id.filter(|id| id.starts_with(crate::node::MARKER_PICTURE_GET_PREFIX))
+    {
+        let failed = state.app_state.fail_marker_picture_request(command_id);
+        emit_marker_picture_change(state, bus, failed);
+    }
+}
+
+fn emit_marker_picture_change(
+    state: &NodeRuntimeState,
+    bus: &EventBus,
+    changed: Result<Option<String>, NodeError>,
+) {
+    let invalidation = changed.and_then(|message_id| match message_id {
+        Some(message_id) => state.app_state.invalidate_marker_picture(&message_id),
+        None => Ok(None),
+    });
+    match invalidation {
+        Ok(Some(invalidation)) => bus.emit(NodeEvent::ProjectionInvalidated { invalidation }),
+        Ok(None) => {}
+        Err(error) => warn!("[lxmf][marker] picture state not stored: {error}"),
+    }
 }

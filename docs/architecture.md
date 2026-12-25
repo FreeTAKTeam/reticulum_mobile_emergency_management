@@ -949,7 +949,12 @@ message, which RCH records as `picture.message_id`.
 - **Full image.** Only on the operator's request, `node/marker_pictures.rs`
   queues `mission.marker.picture.get {message_id}` (built with
   `r3akt_profile_rch::encode_commands`, the picture ID also in
-  `correlation_id`) to the configured hub. It is not awaited. In autonomous
+  `correlation_id`) to the configured hub. It is not awaited: a request that
+  cannot be sent becomes `failed` at once, and one without an answer after two
+  minutes shows as `no_reply` (`imageRetryAtMs` says when), also after a
+  restart. The user can ask again in both cases. Answers are matched on the
+  command ID. An image is stored however late it comes; any other answer counts
+  only for the latest request. In autonomous
   mode REM never asks RCH: the request fails with `InvalidConfig` and the map
   hides the action. In semi-autonomous and connected mode the command is sent
   `DirectOnly`, i.e. LXMF direct delivery over a Reticulum link to RCH (opened

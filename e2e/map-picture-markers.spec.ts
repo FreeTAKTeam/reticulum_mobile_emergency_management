@@ -111,6 +111,23 @@ test("picture markers draw the thumbnail, fall back explicitly and load the full
   await expect(preview.getByRole("status")).toHaveText("Asking RCH for the full image…");
   await expect(preview.getByRole("button")).toHaveCount(0);
 
+  // The hub never answers: the native runtime ends the wait, and the open sheet finds out by itself.
+  await page.evaluate(async () => {
+    const picture = (window as any).pictureMarkers.find((m: any) => m.objectDestinationHash === "a1").picture;
+    picture.imageRetryAtMs = Date.now() + 500;
+    const { useMapMarkersStore } = await import("/src/stores/mapMarkersStore.ts");
+    await useMapMarkersStore().refresh();
+    picture.imageStatus = "no_reply";
+    delete picture.imageRetryAtMs;
+  });
+  await expect(preview.getByRole("status")).toHaveText("RCH has not answered. You can try again.");
+  await expect(preview.getByRole("img", { name: "Picture thumbnail" })).toBeVisible();
+  await preview.getByRole("button", { name: "Try loading full image again" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).pictureRequests)).toEqual(["a1", "a1"]);
+  await answer(page, "a1", "failed");
+  await expect(preview.getByRole("status")).toContainText("did not leave this device");
+  await expect(preview.getByRole("button", { name: "Try loading full image again" })).toBeVisible();
+
   await answer(page, "a1", "pending");
   await expect(preview.getByRole("status")).toContainText("has not received the full image");
   await answer(page, "a1", "unavailable");
