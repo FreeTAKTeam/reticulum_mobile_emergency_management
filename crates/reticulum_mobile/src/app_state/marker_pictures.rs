@@ -46,6 +46,9 @@ fn marker_picture_status(
     }
 }
 
+/// Thumbnail, stored status and time of the latest request.
+type StoredMarkerPicture = (Option<Vec<u8>>, Option<String>, i64);
+
 fn marker_picture_store_error(error: rusqlite::Error) -> NodeError {
     crate::error_context::contextual_node_error(NodeError::IoError {}, error)
 }
@@ -187,7 +190,7 @@ impl AppStateStore {
     fn marker_picture_row(
         &self,
         message_id: &str,
-    ) -> Result<(Option<Vec<u8>>, Option<String>, i64), NodeError> {
+    ) -> Result<StoredMarkerPicture, NodeError> {
         self.connect()?
             .query_row(
                 "SELECT thumbnail, image_status, requested_at_ms FROM rem_marker_pictures WHERE message_id = ?1",
