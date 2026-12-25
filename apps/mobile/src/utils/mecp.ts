@@ -119,15 +119,22 @@ function withPrefix(raw: string): string {
   return compact && isMecpCategoryCode(compact[1]) ? `${MECP_PREFIX}2/${raw}` : raw;
 }
 
+/** Wrong spacing must not hide a Mayday: the same text with its spaces and line breaks put right. */
+function repairSpacing(raw: string): string {
+  return raw.replace(/[\s\u0085]+/g, " ").trim().replace(/^(MECP\/[0-3]\/) /, "$1");
+}
+
 export function decodeMecpMessage(input: string): DecodedMecpMessage {
   const raw = input.replace(/(?:\r\n|\n|\r)$/, "");
-  const match = withPrefix(raw).match(MESSAGE_PATTERN);
+  const validMatch = withPrefix(raw).match(MESSAGE_PATTERN);
+  const match = validMatch ?? withPrefix(repairSpacing(raw)).match(MESSAGE_PATTERN);
   const codes = match ? match[2].split(" ") : [];
   const details = match?.[3] ?? "";
   const codeDetails = codes.map(describeCode);
   const freetext = decodeMecpFreetext(details, codes);
   return {
-    valid: Boolean(match),
+    valid: Boolean(validMatch),
+    readable: Boolean(match),
     severity: match ? Number(match[1]) as MecpSeverity : null,
     codes,
     category: codeDetails.find((detail) => detail.category !== null)?.category ?? null,
@@ -138,6 +145,7 @@ export function decodeMecpMessage(input: string): DecodedMecpMessage {
     extras: freetext.extras,
     remainder: freetext.remainder,
     warnings: [
+      ...(match && !validMatch ? ["Not valid MECP: it has extra spaces or a line break."] : []),
       ...codeDetails.filter((detail) => !detail.known).map((detail) => unknownCodeWarning(detail.code)),
       ...freetext.warnings,
     ],

@@ -104,6 +104,26 @@ test("timeline projection shows decoded values as labels and the rest as details
   assert.deepEqual(timelineOf("MECP/2/U04 rem #site-a").extras, ["App: rem", "#site-a"]);
 });
 
+test("timeline projection keeps severity, category and position when the spacing is wrong", () => {
+  for (const content of [
+    "MECP/0/M01 40.5,-75.5 trapped ",
+    "MECP/0/M01  40.5,-75.5 trapped",
+    "MECP/0/M01 40.5,-75.5\ntrapped",
+  ]) {
+    // Not normalized, so the decoder sees the text exactly as sent.
+    const record = { ...normalizeEvent({ uid: "e1", updatedAt: 1 }) };
+    record.args = { ...record.args, content };
+    const timeline = toTimelineRecord(record);
+    assert.equal(timeline.type, "Medical", content);
+    assert.equal(timeline.mecp.severity, "Mayday", content);
+    assert.equal(timeline.mecp.severityStatus, "red", content);
+    assert.equal(timeline.mecp.categoryCode, "M", content);
+    assert.equal(timeline.mecp.details, "trapped", content);
+    assert.deepEqual(timeline.position, { lat: 40.5, lon: -75.5 }, content);
+    assert.match(timeline.mecp.warnings[0], /^Not valid MECP/, content);
+  }
+});
+
 test("event type keywords replace stale tags and remove duplicates", () => {
   assert.deepEqual(
     encodeEventTypeKeywords("Medical", ["ops", "ops", "r3akt:event-type:Old"]),

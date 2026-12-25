@@ -182,6 +182,25 @@ test("events show the values MECP finds inside a sentence", async ({ page }) => 
   await expect(page.getByText("water rising, leaving .", { exact: true })).toBeVisible();
 });
 
+test("a Mayday with wrong spacing stays a Mayday, with a warning", async ({ page }) => {
+  const updatedAt = Date.now();
+  await seedAppStorage(page, {
+    events: [
+      { uid: "evt-spaces", type: "M", summary: "MECP/0/M01  trapped", callsign: "Omega999", updatedAt },
+      { uid: "evt-break", type: "M", summary: "MECP/0/M01 trapped\nhelp", callsign: "Omega999", updatedAt },
+      { uid: "evt-routine", type: "L", summary: "MECP/3/L02", callsign: "Omega999", updatedAt },
+    ],
+  });
+  await gotoApp(page, "/events");
+  await page.getByRole("button", { name: "Event filter status" }).click();
+  await page.getByLabel("Filter by severity").selectOption("Mayday");
+  await page.getByLabel("Filter by category").selectOption("M");
+
+  await expect(page.locator("article.mecp-event-red")).toHaveCount(2);
+  await expect(page.locator("article.event")).toHaveCount(2);
+  await expect(page.locator(".mecp-warning")).toHaveText([/Not valid MECP/, /Not valid MECP/]);
+});
+
 test("received compact MECP event codes remain parseable when details follow", async ({ page }) => {
   await seedAppStorage(page, {
     events: [{

@@ -32,7 +32,10 @@ export interface MecpEventCode {
 }
 
 export interface ParsedMecpMessage {
+  /** The text follows the MECP message pattern exactly. */
   valid: boolean;
+  /** Severity and codes could be read. Also true for a message that only has wrong spacing. */
+  readable: boolean;
   severity: MecpSeverity | null;
   codes: string[];
   category: MecpCategoryCode | null;

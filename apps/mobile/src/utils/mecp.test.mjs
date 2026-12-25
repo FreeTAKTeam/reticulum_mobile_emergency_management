@@ -166,3 +166,28 @@ test("MECP decoding still reads REM's household status and SOS bodies", () => {
   assert.equal(sos.severity, 0);
   assert.equal(sos.extras.reference.text, "#SOS_e6fcf8f0_1792422590074");
 });
+
+test("MECP decoding keeps the severity of a message with wrong spacing and warns about it", () => {
+  const warning = "Not valid MECP: it has extra spaces or a line break.";
+  for (const [input, details] of [
+    ["MECP/0/M01 trapped ", "trapped"],
+    ["MECP/0/M01  trapped", "trapped"],
+    ["MECP/0/M01 trapped\nhelp", "trapped help"],
+    ["MECP/0/ M01\ttrapped", "trapped"],
+  ]) {
+    const decoded = decodeMecpMessage(input);
+    assert.equal(decoded.valid, false, input);
+    assert.equal(decoded.readable, true, input);
+    assert.equal(decoded.severity, 0, input);
+    assert.deepEqual(decoded.codes, ["M01"], input);
+    assert.equal(decoded.category, "M", input);
+    assert.equal(decoded.details, details, input);
+    assert.deepEqual(decoded.warnings, [warning], input);
+  }
+  assert.equal(decodeMecpMessage("MECP/0/M01 trapped").readable, true);
+  assert.deepEqual(decodeMecpMessage("MECP/0/M01 trapped\n").warnings, []);
+  for (const input of ["MECP/4/M01 trapped ", "MECP/0/  trapped", "Bridge  closed"]) {
+    assert.equal(decodeMecpMessage(input).readable, false, input);
+    assert.equal(decodeMecpMessage(input).severity, null, input);
+  }
+});

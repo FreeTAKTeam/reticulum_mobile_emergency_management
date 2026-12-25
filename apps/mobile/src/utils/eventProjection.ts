@@ -114,7 +114,7 @@ export function getEventContent(record: EventProjectionRecord): string {
 
 function getEventType(record: EventProjectionRecord): string {
   const parsedMecp = parseMecpMessage(record.args.content);
-  const fallback = parsedMecp.valid && parsedMecp.category ? parsedMecp.category : "Incident";
+  const fallback = parsedMecp.readable && parsedMecp.category ? parsedMecp.category : "Incident";
   return decodeEventType(normalizeStringList(record.args.keywords), fallback);
 }
 
@@ -152,7 +152,7 @@ export function isDeletedEvent(record: EventProjectionRecord): boolean {
 
 export function toTimelineRecord(record: EventProjectionRecord): EventTimelineRecord {
   const parsed = decodeMecpMessage(getEventContent(record));
-  const mecp = parsed.valid
+  const mecp = parsed.readable
     ? {
         raw: parsed.raw,
         severity: mecpSeverityLabel(parsed.severity),
@@ -173,7 +173,7 @@ export function toTimelineRecord(record: EventProjectionRecord): EventTimelineRe
   const position = eventPosition(record, parsed);
   return {
     uid: getEventUid(record),
-    type: parsed.valid ? mecpCategoryLabel(parsed.category) : getEventType(record),
+    type: parsed.readable ? mecpCategoryLabel(parsed.category) : getEventType(record),
     summary: getEventContent(record),
     callsign: asTrimmedString(record.args.callsign) || "Unknown",
     updatedAt: getEventUpdatedAt(record),
@@ -190,7 +190,7 @@ function eventPosition(
   if (typeof latitude === "number" && typeof longitude === "number") {
     return { lat: latitude, lon: longitude };
   }
-  const coordinates = parsed.valid ? parsed.extras.coordinates : null;
+  const coordinates = parsed.readable ? parsed.extras.coordinates : null;
   return coordinates ? { lat: coordinates.latitude, lon: coordinates.longitude } : undefined;
 }
 
