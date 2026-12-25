@@ -36,6 +36,7 @@ export interface ParsedMecpMessage {
   severity: MecpSeverity | null;
   codes: string[];
   category: MecpCategoryCode | null;
+  /** The whole free text, as sent. */
   details: string;
   raw: string;
 }
@@ -45,12 +46,21 @@ export interface MecpCoordinates {
   longitude: number;
 }
 
+export interface MecpReference {
+  /** Comparable form: "base-camp" for both #Base_Camp and #base-camp. */
+  id: string;
+  /** As the sender wrote it, with the "#". */
+  text: string;
+}
+
 export interface MecpDecodedExtras {
+  /** App that defines the message's private-use U codes. */
+  appDesignator: string | null;
   callsign: string | null;
   etaMinutes: number | null;
   language: string | null;
   pax: number | null;
-  references: string[];
+  reference: MecpReference | null;
   coordinates: MecpCoordinates | null;
   timestamp: string | null;
 }
@@ -66,6 +76,8 @@ export interface DecodedMecpMessage extends ParsedMecpMessage {
   byteLength: number;
   codeDetails: DecodedMecpCode[];
   extras: MecpDecodedExtras;
+  /** The free text left after the values in `extras` are taken out. */
+  remainder: string;
   warnings: string[];
 }
 
@@ -75,6 +87,6 @@ export interface MecpEncodeExtras {
   etaMinutes?: number;
   language?: string;
   pax?: number;
-  references?: string[];
+  reference?: string;
   timestamp?: string;
 }

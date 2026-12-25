@@ -50,7 +50,7 @@ const categorySummaries: Record<MecpCategoryCode, string> = {
   M: "Injuries, casualties, medical needs, or searched areas.",
   P: "Movement, sheltering, routes, or people stuck somewhere.",
   R: "Acknowledgements, help status, ETA, or all clear.",
-  S: "Water, food, medication, fuel, power, and tools.",
+  S: "Water, food, medication, fuel, power, tools, and shelter.",
   T: "Roads, bridges, fire, flooding, buildings, and hazards.",
   W: "Storms, visibility, heat, cold, and air quality.",
   X: "Threats, unsafe areas, unrest, or checkpoints.",

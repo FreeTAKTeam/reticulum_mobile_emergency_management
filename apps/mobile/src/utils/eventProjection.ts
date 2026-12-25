@@ -125,39 +125,25 @@ export function getEventUpdatedAt(record: EventProjectionRecord): number {
   );
 }
 
-function formatMecpExtraLabels(parsed: DecodedMecpMessage): string[] {
-  if (!parsed.valid) return [];
-  const extras: string[] = [];
-  if (parsed.extras.pax !== null) extras.push(`${parsed.extras.pax} pax`);
-  if (parsed.extras.coordinates) {
-    extras.push(`${parsed.extras.coordinates.latitude.toFixed(5)}, ${parsed.extras.coordinates.longitude.toFixed(5)}`);
-  }
-  extras.push(...parsed.extras.references);
-  if (parsed.extras.etaMinutes !== null) extras.push(`ETA ${parsed.extras.etaMinutes} min`);
-  if (parsed.extras.language) extras.push(`@${parsed.extras.language}`);
-  if (parsed.extras.timestamp) extras.push(`@${parsed.extras.timestamp}`);
-  if (parsed.extras.callsign) extras.push(`~${parsed.extras.callsign}`);
-  return extras;
+function formatDuration(minutes: number): string {
+  if (minutes % 1440 === 0) return `${minutes / 1440} d`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean).join(" ");
 }
 
-function formatMecpDisplayDetails(parsed: DecodedMecpMessage): string {
-  let details = parsed.details;
-  if (parsed.extras.pax !== null) {
-    details = details.replace(new RegExp(`\\b${parsed.extras.pax}pax\\b`, "i"), "");
-  }
-  if (parsed.extras.coordinates) {
-    details = details.replace(`${parsed.extras.coordinates.latitude},${parsed.extras.coordinates.longitude}`, "");
-  }
-  for (const reference of parsed.extras.references) details = details.replace(reference, "");
-  if (parsed.extras.etaMinutes !== null) {
-    details = details.replace(new RegExp(`\\b${parsed.extras.etaMinutes}(?:m|min)?\\b`, "i"), "");
-  }
-  if (parsed.extras.language) {
-    details = details.replace(new RegExp(`@${parsed.extras.language.replaceAll("-", "[-_]")}\\b`, "i"), "");
-  }
-  if (parsed.extras.timestamp) details = details.replace(`@${parsed.extras.timestamp}`, "");
-  if (parsed.extras.callsign) details = details.replace(`~${parsed.extras.callsign}`, "");
-  return details.replace(/\s+/g, " ").trim();
+function formatMecpExtraLabels({ extras }: DecodedMecpMessage): string[] {
+  const { appDesignator, callsign, coordinates, etaMinutes, language, pax, reference, timestamp } = extras;
+  return [
+    appDesignator && `App: ${appDesignator}`,
+    pax !== null && `${pax} pax`,
+    coordinates && `${coordinates.latitude.toFixed(5)}, ${coordinates.longitude.toFixed(5)}`,
+    reference?.text,
+    etaMinutes !== null && `ETA ${formatDuration(etaMinutes)}`,
+    language && `@${language}`,
+    timestamp && `@${timestamp}`,
+    callsign && `~${callsign}`,
+  ].filter((label) => typeof label === "string");
 }
 
 export function isDeletedEvent(record: EventProjectionRecord): boolean {
@@ -178,7 +164,7 @@ export function toTimelineRecord(record: EventProjectionRecord): EventTimelineRe
         codeLabels: parsed.codeDetails.map((code) => code.known
           ? code.label.replace(/^([A-Z])/, (_match, first: string) => first.toLowerCase())
           : code.label),
-        details: formatMecpDisplayDetails(parsed),
+        details: parsed.remainder,
         extras: formatMecpExtraLabels(parsed),
         warnings: parsed.warnings,
         byteLength: parsed.byteLength,

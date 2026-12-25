@@ -1,65 +1,54 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import ts from "typescript";
+import { mecpModuleUrl } from "./mecpTestModule.mjs";
 
-// MECP §6.1 freetext decode vectors from mecp-org/MECP, pinned to a release tag.
-const VECTORS_URL = "https://raw.githubusercontent.com/mecp-org/MECP/v1.4.0/freetext/tests.json";
+// MECP conformance suite from mecp-org/MECP, pinned to a release tag.
+const SUITE_URL = "https://raw.githubusercontent.com/mecp-org/MECP/v1.5.0";
+/** Codes that REM sends and reads but MECP does not define (docs/adr/0006 there, #417 here). */
+const REM_CODES = ["B04"];
 
-const source = await readFile(new URL("./mecp.ts", import.meta.url), "utf8");
-const transpiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const { decodeMecpMessage } = await import(`data:text/javascript;base64,${Buffer.from(transpiled).toString("base64")}`);
-const response = await fetch(VECTORS_URL);
-assert.ok(response.ok, `GET ${VECTORS_URL} failed: ${response.status}`);
-const vectors = await response.json();
+const { decodeMecpMessage, MECP_EVENT_CODES } = await import(mecpModuleUrl);
 
-// Cases this decoder does not pass yet, reported as TODO instead of failing.
-const KNOWN_FAILURES = new Set([
-  "timestamp MECP/3/L01 @123",
-  "timestamp MECP/2/T05 @1430,",
-  "reference MECP/2/C08 #base-camp,",
-  "reference MECP/2/C08 (#tag)",
-  "reference MECP/2/C08 #hut،ok",
-  "reference MECP/2/C08 #hut”ok",
-  "reference MECP/2/C08 #hut、ok",
-  "reference MECP/2/C08 #hut，ok",
-  "gps MECP/3/L02 2,5 km",
-  "callsign MECP/3/L20 ~DL/OK1ABC",
-  "callsign MECP/3/L20 ~W1AW-9",
-  "duration MECP/2/R03 2d",
-  "duration MECP/2/R03 48h",
-  "duration MECP/2/C01 R03 1pax 45",
-  "duration MECP/2/R03 45.",
-  "duration MECP/2/R03 45 2h",
-  "duration MECP/2/R03 2d 45min",
-  "duration MECP/2/R03 1h 30min",
-  "duration MECP/2/R03 2 h",
-  "message MECP/1/T05 ",
-  "message MECP/1/T05 foo\nbar",
-  "message MECP/1/T05 foo\u2028bar",
-  "message MECP/1/T05 foo\fbar",
+async function getJson(path) {
+  const response = await fetch(`${SUITE_URL}/${path}`);
+  assert.ok(response.ok, `GET ${path} failed: ${response.status}`);
+  return response.json();
+}
+
+const [manifest, cases, codebook] = await Promise.all([
+  getJson("freetext/manifest.json"),
+  getJson("freetext/tests.json"),
+  getJson("languages/en.json"),
 ]);
+assert.equal(manifest.schemaVersion, 2, "this runner reads schemaVersion 2 cases only");
 
-function decodeConvention(convention, input) {
+/** The whole decode in the suite's shape: absent keys are conventions that do not decode. */
+function decodeCase(input) {
   const { valid, extras } = decodeMecpMessage(input);
-  if (convention === "message") return { valid };
-  const value = !valid ? null : {
-    pax: extras.pax,
+  if (!valid) return null;
+  return withoutNulls({
+    appDesignator: extras.appDesignator,
     gps: extras.coordinates && { lat: extras.coordinates.latitude, lon: extras.coordinates.longitude },
     timestamp: extras.timestamp && `${extras.timestamp.slice(0, 2)}:${extras.timestamp.slice(2)}`,
     language: extras.language,
     callsign: extras.callsign,
-    reference: extras.references[0]?.slice(1) ?? null,
+    reference: extras.reference?.id,
+    pax: extras.pax,
     duration: extras.etaMinutes,
-  }[convention];
-  return value === null ? {} : { [convention]: value };
-}
-
-for (const { convention, input, expect } of vectors) {
-  const id = `${convention} ${input}`;
-  test(`MECP vector: ${JSON.stringify(id)}`, { todo: KNOWN_FAILURES.has(id) }, () => {
-    assert.deepEqual(decodeConvention(convention, input), expect);
   });
 }
+
+function withoutNulls(value) {
+  return value && Object.fromEntries(Object.entries(value).filter(([, entry]) => entry != null));
+}
+
+for (const { title, input, expect } of cases) {
+  test(`MECP case: ${title}: ${JSON.stringify(input)}`, () => {
+    assert.deepEqual(decodeCase(input), withoutNulls(expect));
+  });
+}
+
+test("REM's code table has every MECP code and only its own additions", () => {
+  const remCodes = Object.values(MECP_EVENT_CODES).flat().map(({ code }) => code);
+  assert.deepEqual(remCodes.sort(), [...Object.keys(codebook.codes), ...REM_CODES].sort());
+});

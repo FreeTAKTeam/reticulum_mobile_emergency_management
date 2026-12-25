@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import ts from "typescript";
+import { mecpModuleUrl } from "./mecpTestModule.mjs";
 
 async function transpiledUrl(relativeUrl, replacements = new Map()) {
   const source = (await readFile(new URL(relativeUrl, import.meta.url), "utf8"))
@@ -15,10 +16,9 @@ async function transpiledUrl(relativeUrl, replacements = new Map()) {
   return `data:text/javascript;base64,${Buffer.from(output).toString("base64")}`;
 }
 
-const mecpUrl = await transpiledUrl("./mecp.ts");
 const r3aktUrl = await transpiledUrl("./r3akt.ts");
 const eventUrl = await transpiledUrl("./eventProjection.ts", new Map([
-  ["./mecp", mecpUrl],
+  ["./mecp", mecpModuleUrl],
   ["./r3akt", r3aktUrl],
 ]));
 const {
@@ -89,6 +89,19 @@ test("timeline projection removes an underscore language hint from details", () 
 
   assert.equal(timeline.mecp?.details, "hi");
   assert.ok(timeline.mecp?.extras.includes("@zh-cn"));
+});
+
+test("timeline projection shows decoded values as labels and the rest as details", () => {
+  const timelineOf = (content) => toTimelineRecord(normalizeEvent({ uid: "e1", content, updatedAt: 1 })).mecp;
+
+  const report = timelineOf("MECP/1/S01 4 pax #Hut_2, 40.500000,-75.000000 bring blankets");
+  assert.deepEqual(report.extras, ["4 pax", "40.50000, -75.00000", "#Hut_2"]);
+  assert.equal(report.details, "bring blankets");
+
+  assert.deepEqual(timelineOf("MECP/2/R03 45").extras, ["ETA 45 min"]);
+  assert.deepEqual(timelineOf("MECP/2/R03 1h30min").extras, ["ETA 1 h 30 min"]);
+  assert.deepEqual(timelineOf("MECP/2/R03 48h").extras, ["ETA 2 d"]);
+  assert.deepEqual(timelineOf("MECP/2/U04 rem #site-a").extras, ["App: rem", "#site-a"]);
 });
 
 test("event type keywords replace stale tags and remove duplicates", () => {

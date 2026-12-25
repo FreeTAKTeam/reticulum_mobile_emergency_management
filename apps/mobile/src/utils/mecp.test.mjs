@@ -1,17 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import ts from "typescript";
+import { mecpModuleUrl } from "./mecpTestModule.mjs";
 
-const source = await readFile(new URL("./mecp.ts", import.meta.url), "utf8");
-const transpiled = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.ES2022,
-    target: ts.ScriptTarget.ES2022,
-  },
-}).outputText;
-const moduleUrl = `data:text/javascript;base64,${Buffer.from(transpiled).toString("base64")}`;
-const { decodeMecpMessage, encodeMecpMessage, mecpEventLabel } = await import(moduleUrl);
+const { decodeMecpMessage, encodeMecpMessage, mecpEventLabel } = await import(mecpModuleUrl);
 
 test("MECP encoding round-trips every portable boundary field", () => {
   const encoded = encodeMecpMessage({
@@ -21,22 +12,25 @@ test("MECP encoding round-trips every portable boundary field", () => {
     extras: {
       pax: 9999,
       coordinates: { latitude: 90, longitude: -180 },
-      references: ["CASE_1"],
+      reference: "CASE_1",
       etaMinutes: 9999,
-      language: "eng",
+      language: "zh_CN",
       timestamp: "2359",
-      callsign: "MEDIC-1",
+      callsign: "medic/1",
     },
   });
+  assert.equal(encoded, "MECP/1/R03 9999pax 90.0,-180.0 #case-1 9999min @zh-cn @2359 ~MEDIC/1");
   const decoded = decodeMecpMessage(encoded);
 
   assert.equal(decoded.valid, true);
+  assert.equal(decoded.remainder, "");
   assert.deepEqual(decoded.extras, {
-    callsign: "MEDIC-1",
+    appDesignator: null,
+    callsign: "MEDIC/1",
     etaMinutes: 9999,
-    language: "eng",
+    language: "zh-cn",
     pax: 9999,
-    references: ["#CASE_1"],
+    reference: { id: "case-1", text: "#case-1" },
     coordinates: { latitude: 90, longitude: -180 },
     timestamp: "2359",
   });
@@ -48,12 +42,13 @@ test("MECP encoding rejects values that its decoder cannot represent", () => {
     { severity: 2, codes: ["invalid"] },
     { severity: 2, codes: ["P01"], extras: { coordinates: { latitude: Number.NaN, longitude: 0 } } },
     { severity: 2, codes: ["P01"], extras: { coordinates: { latitude: 91, longitude: 0 } } },
-    { severity: 2, codes: ["P01"], extras: { pax: 10_000 } },
-    { severity: 2, codes: ["R03"], extras: { etaMinutes: 10_000 } },
+    { severity: 2, codes: ["P01"], extras: { pax: 0 } },
+    { severity: 2, codes: ["R03"], extras: { etaMinutes: 0 } },
     { severity: 2, codes: ["P01"], extras: { language: "english" } },
-    { severity: 2, codes: ["P01"], extras: { references: ["bad reference"] } },
+    { severity: 2, codes: ["P01"], extras: { reference: "bad reference" } },
     { severity: 2, codes: ["P01"], mode: "portable", extras: { timestamp: "2400" } },
     { severity: 2, codes: ["P01"], mode: "portable", extras: { callsign: "bad callsign" } },
+    { severity: 2, codes: ["P01"], mode: "portable", extras: { callsign: "MEDIC-1" } },
   ];
 
   for (const input of invalidInputs) {
@@ -62,11 +57,11 @@ test("MECP encoding rejects values that its decoder cannot represent", () => {
 });
 
 test("MECP decoding reports out-of-range coordinates without accepting them", () => {
-  const decoded = decodeMecpMessage("MECP/2/P01 91,0");
+  const decoded = decodeMecpMessage("MECP/2/P01 91.0,0.0");
 
   assert.equal(decoded.valid, true);
   assert.equal(decoded.extras.coordinates, null);
-  assert.deepEqual(decoded.warnings, ['Coordinates outside valid range: "91,0".']);
+  assert.deepEqual(decoded.warnings, ['Coordinates outside valid range: "91.0,0.0".']);
 });
 
 test("MECP decoding accepts compact wire bodies with additional text", () => {
@@ -81,7 +76,8 @@ test("MECP decoding accepts compact wire bodies with additional text", () => {
   assert.equal(decoded.raw, "H01 Bolle");
 });
 
-test("MECP code labels follow MECP 1.4.1", () => {
+test("MECP code labels follow MECP 1.5.0", () => {
+  assert.equal(mecpEventLabel("D05"), "D05 End of test");
   assert.equal(mecpEventLabel("M16"), "M16 Medical supply drop needed");
   assert.equal(mecpEventLabel("R03"), "R03 ETA [time]");
 });
@@ -128,4 +124,45 @@ test("MECP decoding ends the codes at a lowercase token", () => {
   assert.deepEqual(decoded.codes, ["L01"]);
   assert.equal(decoded.details, "r03 45min");
   assert.equal(decoded.extras.etaMinutes, null);
+});
+
+test("MECP decoding reads the comma, space and clock forms people type", () => {
+  const { extras, remainder } = decodeMecpMessage(
+    "MECP/2/T05 Rockfall near #Base_Camp, 3 PAX turned back @6:30.",
+  );
+  assert.deepEqual(extras.reference, { id: "base-camp", text: "#Base_Camp" });
+  assert.equal(extras.pax, 3);
+  assert.equal(extras.timestamp, "0630");
+  assert.equal(remainder, "Rockfall near , turned back .");
+});
+
+test("MECP decoding leaves later matches of a convention in the remainder", () => {
+  const decoded = decodeMecpMessage("MECP/2/C08 #hut #lake 2pax 5pax");
+  assert.equal(decoded.extras.reference.text, "#hut");
+  assert.equal(decoded.remainder, "#lake 5pax");
+  assert.equal(decoded.details, "#hut #lake 2pax 5pax");
+});
+
+test("MECP decoding drops a remainder that is only punctuation around a value", () => {
+  assert.equal(decodeMecpMessage("MECP/2/C08 (#hut),").remainder, "");
+  assert.equal(decodeMecpMessage("MECP/2/P06 ???").remainder, "???");
+});
+
+test("MECP decoding explains private-use codes and names their app", () => {
+  const decoded = decodeMecpMessage("MECP/1/M01 U04 rem needs help");
+  assert.equal(decoded.extras.appDesignator, "rem");
+  assert.equal(decoded.remainder, "needs help");
+  assert.deepEqual(decoded.warnings, ['"U04" is a private-use code: only the app that sent it knows its meaning.']);
+});
+
+test("MECP decoding still reads REM's household status and SOS bodies", () => {
+  const household = decodeMecpMessage("MECP/2/B04 #HH_0123456789abcdef REMCS1:eyJhIjowfQ");
+  assert.equal(household.category, "B");
+  assert.deepEqual(household.warnings, []);
+  assert.equal(household.extras.reference.text, "#HH_0123456789abcdef");
+  assert.equal(household.remainder, "REMCS1:eyJhIjowfQ");
+
+  const sos = decodeMecpMessage("MECP/0/B01 #SOS_e6fcf8f0_1792422590074");
+  assert.equal(sos.severity, 0);
+  assert.equal(sos.extras.reference.text, "#SOS_e6fcf8f0_1792422590074");
 });
