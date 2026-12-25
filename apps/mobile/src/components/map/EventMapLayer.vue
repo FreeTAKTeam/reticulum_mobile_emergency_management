@@ -47,7 +47,8 @@ function popupElement(event: EventTimelineRecord): HTMLDivElement {
   body.append(
     head,
     el("div", "popup-body", event.mecp ? event.mecp.details : event.summary),
-    el("div", "popup-secondary", [event.callsign, event.mecp?.codes.join(" ")].filter(Boolean).join(" · ")),
+    el("div", "popup-secondary", [event.callsign, event.mecp?.codes.join(" "), ...event.mecp?.extras ?? []].filter(Boolean).join(" · ")),
+    ...(event.mecp?.warnings ?? []).map((warning) => el("div", "popup-secondary", warning)),
     el("div", "popup-secondary", `${event.position?.lat.toFixed(6)}, ${event.position?.lon.toFixed(6)}`),
     el("div", "popup-secondary", `Updated ${new Date(event.updatedAt).toLocaleString()}`),
     actions,

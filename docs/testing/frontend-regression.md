@@ -88,6 +88,7 @@ architecture changes.
 
 - **25 `todo` tests:** MECP conformance vectors in `utils/mecp.conformance.test.mjs`, marked
   `# TODO`. node:test prints them under "failing tests", but they do not fail the run.
+  Since the suite moved to MECP v1.5.0 every vector passes and none is marked `todo`.
 - **Nested worktrees:** vitest path filters are substring matches. In a checkout that holds
   nested worktrees (for example `.claude/worktrees/*`), the old
   `vitest run apps/mobile/src/services` also ran the nested copies (12–13 files instead of

@@ -149,6 +149,19 @@ The MECP Help screen explains the short message body, the urgency levels, and th
 | Details | Optional extra words | Added after the code |
 | Body preview | The exact message that will be shared | Example: `MECP/2/P01` |
 
+Some details are picked out and shown as labels, also inside a sentence:
+
+| Type | To say |
+| --- | --- |
+| `4pax` | 4 people |
+| `@1430` | At 14:30, in the sender's local time |
+| `#base-camp` | A place or group name |
+| `47.3769,12.1048` | A position, which also puts the event on the map |
+| `~OK1ABC` | A radio callsign |
+| `45min`, `1h30min`, `2d` | How long until arrival, with the event **R03 ETA** only |
+
+Only the first of each kind becomes a label. The rest stays in the details.
+
 ### MECP Categories
 
 | Code | Category | Used for |
@@ -156,11 +169,11 @@ The MECP Help screen explains the short message body, the urgency levels, and th
 | M | Medical | Injuries, bleeding, burns, missing or found people |
 | T | Terrain / Infrastructure | Roads, bridges, buildings, flooding, fire, hazards |
 | W | Weather / Environment | Storms, visibility, cold, heat, air quality |
-| S | Supplies | Water, food, medication, fuel, tools, power |
+| S | Supplies | Water, food, medication, fuel, tools, power, shelter |
 | P | Position / Movement | Stranded, evacuating, sheltering, en route, lost |
 | C | Coordination | Send rescue, relay, confirm received, rendezvous |
 | R | Response | Acknowledged, help coming, ETA, all clear |
-| D | Drill / Test | Drill, test, end of drill, sent in error |
+| D | Drill / Test | Drill, test, end of drill or test, sent in error |
 | L | Life / Leisure | Low-risk everyday messages that help people practice |
 | X | Threat / Security | Unsafe areas, dangerous people, unrest, checkpoints |
 | H | Have / Offer Resources | Available water, food, medical supplies, shelter, transport |

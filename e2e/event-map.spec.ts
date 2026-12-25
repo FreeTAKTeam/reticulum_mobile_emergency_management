@@ -11,7 +11,7 @@ test("events with a position are drawn on the map layer", async ({ page }, info)
     events: [
       // Hub position wins over the MECP coordinates in the text.
       { uid: "evt-hub", callsign: "R4", updatedAt: now,
-        args: { content: "MECP/0/M01 40.000000,-75.000000", latitude: 44, longitude: -63 } },
+        args: { content: "MECP/0/M01  40.000000,-75.000000", latitude: 44, longitude: -63 } },
       { uid: "evt-mecp", callsign: "R5", summary: "MECP/2/T01 41.000000,-74.000000", updatedAt: now },
       { uid: "evt-none", callsign: "R6", summary: "Field report", updatedAt: now },
       { uid: "evt-deleted", callsign: "R7", summary: "MECP/1/S02 42.000000,-73.000000", updatedAt: now, deleted_at: now },
@@ -42,6 +42,7 @@ test("events with a position are drawn on the map layer", async ({ page }, info)
   const popup = page.locator(".event-map-popup");
   await expect(popup).toContainText("injury");
   await expect(popup).toContainText("Mayday");
+  await expect(popup).toContainText("Not valid MECP"); // two spaces before the text
   await expect(popup).toContainText("R4");
   await page.screenshot({ path: info.outputPath("rem-event-map.png") });
   await popup.getByRole("button", { name: "Open event" }).click();

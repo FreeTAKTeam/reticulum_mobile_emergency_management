@@ -48,33 +48,33 @@ test("MECP utilities encode and decode structured protocol details", () => {
     codes: ["R03", "T99"],
     details: "north gate",
     extras: {
-      callsign: "EAGLE-1",
+      callsign: "EAGLE/1",
       coordinates: { latitude: 45.5017, longitude: -73.5673 },
       etaMinutes: 15,
       language: "EN",
       pax: 4,
-      references: ["A1"],
+      reference: "A1",
       timestamp: "0930",
     },
   });
 
-  expect(message).toBe("MECP/1/R03 T99 4pax 45.5017,-73.5673 #A1 15 @en north gate");
-  expect(message).not.toContain("EAGLE-1");
+  expect(message).toBe("MECP/1/R03 T99 4pax 45.5017,-73.5673 #a1 15min @en north gate");
+  expect(message).not.toContain("EAGLE/1");
   expect(message).not.toContain("@0930");
 
-  const decoded = decodeMecpMessage("MECP/1/R03 T99 4pax 45.5017,-73.5673 #A1 15 @en @0930 ~EAGLE-1 north gate");
+  const decoded = decodeMecpMessage("MECP/1/R03 T99 4pax 45.5017,-73.5673 #A1 15min @en @0930 ~EAGLE/1 north gate");
   expect(decoded).toMatchObject({
     valid: true,
     severity: 1,
     category: "R",
     codes: ["R03", "T99"],
-    details: "4pax 45.5017,-73.5673 #A1 15 @en @0930 ~EAGLE-1 north gate",
+    details: "4pax 45.5017,-73.5673 #A1 15min @en @0930 ~EAGLE/1 north gate",
     extras: {
-      callsign: "EAGLE-1",
+      callsign: "EAGLE/1",
       etaMinutes: 15,
       language: "en",
       pax: 4,
-      references: ["#A1"],
+      reference: { id: "a1", text: "#A1" },
       timestamp: "0930",
     },
   });
@@ -160,6 +160,45 @@ test("operators can filter MECP events by severity and category", async ({ page 
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(page.getByRole("heading", { name: "road blocked + confirm received" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "storm approaching" })).toBeVisible();
+});
+
+test("events show the values MECP finds inside a sentence", async ({ page }) => {
+  await seedAppStorage(page, {
+    events: [{
+      uid: "evt-dam",
+      type: "T",
+      summary: "MECP/1/T19 S07 water rising, 12 PAX leaving @6:30.",
+      callsign: "Omega999",
+      updatedAt: Date.now(),
+    }],
+  });
+  await gotoApp(page, "/events");
+
+  await expect(page.getByRole("heading", {
+    name: "dam damaged / collapsed + need shelter / space for [N]pax",
+  })).toBeVisible();
+  await expect(page.getByText("12 pax", { exact: true })).toBeVisible();
+  await expect(page.getByText("@0630", { exact: true })).toBeVisible();
+  await expect(page.getByText("water rising, leaving .", { exact: true })).toBeVisible();
+});
+
+test("a Mayday with wrong spacing stays a Mayday, with a warning", async ({ page }) => {
+  const updatedAt = Date.now();
+  await seedAppStorage(page, {
+    events: [
+      { uid: "evt-spaces", type: "M", summary: "MECP/0/M01  trapped", callsign: "Omega999", updatedAt },
+      { uid: "evt-break", type: "M", summary: "MECP/0/M01 trapped\nhelp", callsign: "Omega999", updatedAt },
+      { uid: "evt-routine", type: "L", summary: "MECP/3/L02", callsign: "Omega999", updatedAt },
+    ],
+  });
+  await gotoApp(page, "/events");
+  await page.getByRole("button", { name: "Event filter status" }).click();
+  await page.getByLabel("Filter by severity").selectOption("Mayday");
+  await page.getByLabel("Filter by category").selectOption("M");
+
+  await expect(page.locator("article.mecp-event-red")).toHaveCount(2);
+  await expect(page.locator("article.event")).toHaveCount(2);
+  await expect(page.locator(".mecp-warning")).toHaveText([/Not valid MECP/, /Not valid MECP/]);
 });
 
 test("received compact MECP event codes remain parseable when details follow", async ({ page }) => {
