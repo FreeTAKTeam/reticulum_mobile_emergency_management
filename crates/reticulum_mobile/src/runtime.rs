@@ -55,6 +55,7 @@ include!("runtime/command_tasks.rs");
 include!("runtime/command_queries.rs");
 include!("runtime/library_share.rs");
 include!("runtime/library_hub_receive.rs");
+include!("runtime/video_receive.rs");
 include!("runtime/checklist_template_hub_receive.rs");
 
 #[expect(
@@ -395,4 +396,5 @@ mod tests {
     include!("runtime/tests/propagation_fallback.rs");
     include!("runtime/tests/local_custody_recovery.rs");
     include!("runtime/tests/sos.rs");
+    include!("runtime/tests/video_answers.rs");
 }

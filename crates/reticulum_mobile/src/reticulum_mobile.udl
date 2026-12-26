@@ -183,7 +183,8 @@ enum ProjectionScope {
   "Plugins",
   "PluginSensors",
   "MapMarkers",
-  "Library"
+  "Library",
+  "Videos"
 };
 
 // Error surface.
