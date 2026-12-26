@@ -136,8 +136,9 @@ fn spawn_tcp_client_interface_manager(
                 let iface = transport.iface_manager().lock().await.spawn(
                     TcpClient::new_from_stream(socket_addr, stream).with_socket_tuning(
                         TcpSocketTuning {
+                            nodelay: Some(true),
                             tcp_user_timeout: Some(TCP_CLIENT_USER_TIMEOUT),
-                            ..TcpSocketTuning::plain()
+                            ..TcpSocketTuning::default()
                         },
                     ),
                     move |context| async move {
