@@ -3,6 +3,7 @@ package network.reticulum.emergency.plugins;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.ComponentName;
 import android.content.ServiceConnection;
 import android.os.Looper;
 import java.lang.reflect.Constructor;
@@ -53,6 +54,11 @@ public final class PluginCoordinatorThreadingTest {
     @Test
     public void aProcessDeathReportedTwiceRebindsOnce() throws Exception {
         BridgeShadow.bindings.set(0);
+        // Without a live binder, Robolectric connects null, which fails the start and schedules more retries.
+        final BlockingPlugin service = new BlockingPlugin(false);
+        service.release.countDown();
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).setComponentNameAndServiceForBindService(
+            new ComponentName("test.plugin", "test.plugin.Service"), service);
         final PluginCoordinator coordinator = runningCoordinator();
         try {
             final Object connection = connection(coordinator);

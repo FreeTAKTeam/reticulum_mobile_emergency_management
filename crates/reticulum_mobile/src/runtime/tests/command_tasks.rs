@@ -61,7 +61,7 @@ async fn saturated_normal_commands_do_not_consume_priority_capacity() {
     .expect("priority command should complete");
     assert!(priority.is_ok());
 
-    release.notify_waiters();
+    release.notify_one();
     let first = tokio::task::spawn_blocking(move || {
         first_resp_rx.recv_timeout(Duration::from_millis(100))
     })
@@ -150,7 +150,7 @@ async fn priority_control_commands_remain_fifo_without_blocking_sos_or_local_wor
     .expect("SOS work should not wait for priority control work");
     assert!(sos.is_ok());
 
-    release.notify_waiters();
+    release.notify_one();
     for receiver in [first_rx, second_rx] {
         let result = tokio::task::spawn_blocking(move || {
             receiver.recv_timeout(Duration::from_millis(100))
@@ -203,7 +203,7 @@ async fn priority_queue_accepts_defined_thousand_peer_burst() {
         receivers.push(rx);
     }
 
-    release.notify_waiters();
+    release.notify_one();
     tokio::task::spawn_blocking(move || {
         for rx in receivers {
             assert!(rx
@@ -267,7 +267,7 @@ async fn sends_complete_while_the_work_lane_is_saturated() {
         "work-lane command should wait behind the blocked worker"
     );
 
-    release.notify_waiters();
+    release.notify_one();
     blocked_rx
         .recv_timeout(Duration::from_secs(2))
         .expect("blocked command should finish once released")
