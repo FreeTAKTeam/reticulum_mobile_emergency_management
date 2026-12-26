@@ -72,6 +72,7 @@ pub async fn run_node(
     hub_directory_snapshot: Arc<Mutex<Option<HubDirectorySnapshot>>>,
     bus: EventBus,
     power_saver_rx: watch::Receiver<bool>,
+    background_rx: watch::Receiver<bool>,
     mut cmd_rx: mpsc::Receiver<Command>,
     mut priority_cmd_rx: mpsc::Receiver<Command>,
 ) {
@@ -183,7 +184,10 @@ pub async fn run_node(
         Arc::new(TokioMutex::new(None));
     let propagation_sync_inflight = Arc::new(AtomicBool::new(false));
     let direct_delivery_health = DirectDeliveryHealth::default();
-    let managed_peer_links = ManagedPeerLinks::default();
+    let managed_peer_links = ManagedPeerLinks {
+        background_rx: Some(background_rx.clone()),
+        ..ManagedPeerLinks::default()
+    };
     let ignored_peer_destinations = Arc::new(TokioMutex::new(
         app_state
             .get_ignored_peer_destinations()
@@ -248,6 +252,9 @@ pub async fn run_node(
         send_task_permits: send_task_permits.clone(),
         mission_destination_locks: mission_destination_locks.clone(),
         power_saver_rx: power_saver_rx.clone(),
+        background_rx,
+        last_propagation_sync_ms: Arc::new(AtomicU64::new(0)),
+        announce_heartbeat: Arc::new(Notify::new()),
     };
 
     if let Some(snapshot) = projection_journal.load_snapshot() {
@@ -334,12 +341,13 @@ pub async fn run_node(
     }
     spawn_tcp_client_readiness_monitor(
         tcp_readiness_monitor_endpoints(tcp_client_endpoints.as_slice()),
+        active_interface_registry.clone(),
         status.clone(),
         bus.clone(),
     );
 
     spawn_peer_maintenance_tasks(&state, &bus, power_saver_rx.clone());
-    spawn_propagation_maintenance_task(&state, &bus, power_saver_rx.clone());
+    spawn_propagation_maintenance_task(&state, &bus);
     spawn_receipt_listener(&state, &bus, receipt_rx);
     spawn_announce_tasks(
         &config,
@@ -386,6 +394,7 @@ mod tests {
     include!("runtime/tests/delivery_receipt_tracking.rs");
     include!("runtime/tests/delivery_mission_recovery_sends_do_not_wait_on_satu.rs");
     include!("runtime/tests/hub_directory.rs");
+    include!("runtime/tests/background_cadence.rs");
     include!("runtime/tests/hub_presence.rs");
     include!("runtime/tests/interfaces.rs");
     include!("runtime/tests/mission_events.rs");

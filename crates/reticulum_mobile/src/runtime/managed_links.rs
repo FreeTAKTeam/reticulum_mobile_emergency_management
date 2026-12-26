@@ -1,3 +1,27 @@
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct ManagedPeerLinkBackoff {
+    attempts: u32,
+    next_retry_at_ms: u64,
+    last_failure_reason: Option<String>,
+}
+
+impl ManagedPeerLinkBackoff {
+    fn next_delay_ms(&self, background: bool) -> u64 {
+        let exponent = self
+            .attempts
+            .saturating_sub(1)
+            .min(SAVED_PEER_LINK_BACKOFF_MAX_ATTEMPTS);
+        let multiplier = 1_u64.checked_shl(exponent).unwrap_or(u64::MAX);
+        SAVED_PEER_LINK_BACKOFF_BASE_MS
+            .saturating_mul(multiplier)
+            .min(if background {
+                BACKGROUND_PEER_RETRY_INTERVAL.as_secs().saturating_mul(1_000)
+            } else {
+                SAVED_PEER_LINK_BACKOFF_MAX_MS
+            })
+    }
+}
+
 async fn acquire_send_task_permit(
     permits: &SendTaskPermits,
     class: SendTaskClass,

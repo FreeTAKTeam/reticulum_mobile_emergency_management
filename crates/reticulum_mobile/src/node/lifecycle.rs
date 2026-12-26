@@ -6,6 +6,7 @@ impl Node {
     pub(crate) fn with_storage_dir(storage_dir: Option<&str>) -> Result<Self, NodeError> {
         NodeLogger::install();
         let (power_saver_tx, _) = watch::channel(false);
+        let (background_tx, _) = watch::channel(false);
 
         let initial = NodeStatus {
             running: false,
@@ -36,6 +37,7 @@ impl Node {
                 sos_detector: Arc::new(Mutex::new(SosTriggerDetector::new())),
                 power_state: PowerStateRecord::default(),
                 power_saver_tx,
+                background_tx,
                 next_telemetry_publish_at_ms: None,
                 deferred_announce_capabilities: None,
                 community_status_sent_in_saver: false,
@@ -162,6 +164,7 @@ impl Node {
             inner.hub_directory_snapshot.clone(),
             inner.bus.clone(),
             inner.power_saver_tx.subscribe(),
+            inner.background_tx.subscribe(),
             cmd_rx,
             priority_cmd_rx,
         ));

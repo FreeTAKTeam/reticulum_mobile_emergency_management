@@ -60,6 +60,30 @@ pub(crate) fn effective_power_cadence_seconds(normal_seconds: u32, saver_active:
 }
 
 impl Node {
+    /// Slows polling and retries that only matter while someone is looking at REM.
+    pub fn set_app_foreground(&self, foreground: bool) -> Result<(), NodeError> {
+        let inner = self.inner.lock().map_err(|error| {
+            crate::error_context::contextual_node_error(NodeError::InternalError {}, error)
+        })?;
+        inner.background_tx.send_replace(!foreground);
+        Ok(())
+    }
+
+    /// Runs overdue background work and returns when it is done. The caller holds a wake lock.
+    pub fn run_background_heartbeat(&self) -> Result<(), NodeError> {
+        let tx = {
+            let inner = self.inner.lock().map_err(|error| {
+                crate::error_context::contextual_node_error(NodeError::InternalError {}, error)
+            })?;
+            inner.cmd_tx.clone().ok_or(NodeError::NotRunning {})?
+        };
+        let (resp, resp_rx) = cb::bounded(1);
+        dispatch_command(&tx, Command::RunBackgroundHeartbeat { resp })?;
+        resp_rx
+            .recv_timeout(BACKGROUND_HEARTBEAT_TIMEOUT)
+            .unwrap_or(Err(NodeError::Timeout {}))
+    }
+
     pub fn update_battery_state(
         &self,
         battery_percent: u8,

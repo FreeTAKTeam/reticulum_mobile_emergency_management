@@ -73,7 +73,15 @@ impl NodeLogger {
 impl Log for NodeLogger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
         let max = self.current_level().to_level().unwrap_or(log::Level::Info);
-        metadata.level() <= max
+        // The transport logs every packet at Info. Forwarding each line through the event
+        // bus, JNI and logcat costs more than handling the packet, so treat it as Debug.
+        let level =
+            if metadata.level() == Level::Info && metadata.target().starts_with("rns_transport") {
+                Level::Debug
+            } else {
+                metadata.level()
+            };
+        level <= max
     }
 
     fn log(&self, record: &Record<'_>) {
@@ -97,4 +105,25 @@ impl Log for NodeLogger {
     }
 
     fn flush(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn per_packet_transport_lines_are_debug_only() {
+        let enabled = |target, level| {
+            NodeLogger::global().enabled(&Metadata::builder().target(target).level(level).build())
+        };
+        assert!(!enabled(
+            "rns_transport::transport::inbound_processing",
+            Level::Info
+        ));
+        assert!(enabled(
+            "rns_transport::transport::inbound_processing",
+            Level::Warn
+        ));
+        assert!(enabled("reticulum_mobile::runtime", Level::Info));
+    }
 }

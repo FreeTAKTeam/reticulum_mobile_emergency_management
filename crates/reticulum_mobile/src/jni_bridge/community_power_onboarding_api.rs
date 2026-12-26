@@ -145,6 +145,39 @@ pub extern "system" fn Java_network_reticulum_emergency_ReticulumBridge_updateBa
 
 #[jni_boundary]
 #[no_mangle]
+pub extern "system" fn Java_network_reticulum_emergency_ReticulumBridge_setAppForeground(
+    _env: JNIEnv,
+    _class: JClass,
+    foreground: jni::sys::jboolean,
+) -> jint {
+    let node = initialized_node_or_return!();
+    match node.set_app_foreground(foreground != 0) {
+        Ok(()) => ok_result(),
+        Err(error) => {
+            set_last_node_error(error);
+            RESULT_ERR
+        }
+    }
+}
+
+#[jni_boundary]
+#[no_mangle]
+pub extern "system" fn Java_network_reticulum_emergency_ReticulumBridge_runBackgroundHeartbeat(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    let node = initialized_node_or_return!();
+    match node.run_background_heartbeat() {
+        Ok(()) => ok_result(),
+        Err(error) => {
+            set_last_node_error(error);
+            RESULT_ERR
+        }
+    }
+}
+
+#[jni_boundary]
+#[no_mangle]
 pub extern "system" fn Java_network_reticulum_emergency_ReticulumBridge_getPowerStateJson(
     mut env: JNIEnv,
     _class: JClass,

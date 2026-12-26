@@ -337,6 +337,9 @@
                     resp,
                 );
             }
+            Command::RunBackgroundHeartbeat { resp } => {
+                spawn_background_heartbeat(&state, &bus, resp);
+            }
             Command::ListAnnounces { resp } => {
                 spawn_list_announces_command(&command_executor, command_lane, &state, resp);
             }

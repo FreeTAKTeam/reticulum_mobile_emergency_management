@@ -31,11 +31,20 @@ fn spawn_peer_maintenance_tasks(
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(SAVED_PEER_ROUTE_REFRESH_INTERVAL);
             interval.tick().await;
+            let mut last_refresh_ms = now_ms();
             loop {
                 interval.tick().await;
                 if *power_saver_rx.borrow() {
                     continue;
                 }
+                let now = now_ms();
+                if *state.background_rx.borrow()
+                    && !cadence_remaining(last_refresh_ms, now, BACKGROUND_PEER_RETRY_INTERVAL)
+                        .is_zero()
+                {
+                    continue;
+                }
+                last_refresh_ms = now;
                 let destinations = {
                     let messaging = state.messaging.lock().await;
                     saved_peer_destinations_needing_route_refresh(&messaging)
@@ -64,8 +73,14 @@ fn spawn_peer_maintenance_tasks(
         let power_saver_rx = power_saver_rx.clone();
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(SAVED_PEER_LINK_MAINTENANCE_INTERVAL);
+            let mut was_background = false;
             loop {
                 interval.tick().await;
+                let background = *state.background_rx.borrow();
+                if was_background && !background {
+                    state.managed_peer_links.clear_all_failures().await;
+                }
+                was_background = background;
                 if !*power_saver_rx.borrow() {
                     maintain_managed_peer_links_once(&state, &bus).await;
                 }
@@ -74,11 +89,16 @@ fn spawn_peer_maintenance_tasks(
     }
 }
 
-fn spawn_propagation_maintenance_task(
-    state: &NodeRuntimeState,
-    bus: &EventBus,
-    power_saver_rx: watch::Receiver<bool>,
-) {
+/// Time left until work last done at `last_ms` is due again. Uses wall time because
+/// Tokio's clock stops while Android suspends the CPU.
+fn cadence_remaining(last_ms: u64, now_ms: u64, interval: Duration) -> Duration {
+    // A clock set backwards makes the work due now instead of stalling it.
+    now_ms.checked_sub(last_ms).map_or(Duration::ZERO, |elapsed| {
+        interval.saturating_sub(Duration::from_millis(elapsed))
+    })
+}
+
+fn spawn_propagation_maintenance_task(state: &NodeRuntimeState, bus: &EventBus) {
     // Propagation receive maintenance. Relay sends are store-and-forward, so
     // receivers must poll the selected relay even when nobody taps Sync.
     let bus = bus.clone();
@@ -87,39 +107,73 @@ fn spawn_propagation_maintenance_task(
         let mut interval = tokio::time::interval(AUTO_PROPAGATION_SYNC_INTERVAL);
         loop {
             interval.tick().await;
-            if *power_saver_rx.borrow() {
-                continue;
-            }
-            // Automatic relay polling can fan out across several candidates.
-            // Do not put that background workload on an RNode-only LoRa link;
-            // explicit propagation sync and direct sends remain available; a
-            // relay-capable interface resumes polling as soon as it is active.
-            if !has_active_relay_transport_interface(&state).await {
-                continue;
-            }
-            sync_auto_propagation_node(&state, &bus).await;
-            let Some(relay_hex) = state.active_propagation_node_hex.lock().await.clone() else {
-                continue;
-            };
-            if state
-                .propagation_sync_inflight
-                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-                .is_err()
-            {
-                continue;
-            }
-            let requested_at_ms = now_ms();
-            info!(
-                "[sync] automatic propagation sync scheduled relay={relay_hex} limit={AUTO_PROPAGATION_SYNC_LIMIT}"
-            );
-            tokio::spawn(run_propagation_sync_job(
-                state.clone(),
-                bus.clone(),
-                Some(AUTO_PROPAGATION_SYNC_LIMIT),
-                requested_at_ms,
-                relay_hex,
-            ));
+            tokio::spawn(run_due_propagation_sync(state.clone(), bus.clone()));
         }
+    });
+}
+
+async fn run_due_propagation_sync(state: NodeRuntimeState, bus: EventBus) {
+    if *state.power_saver_rx.borrow() {
+        return;
+    }
+    let requested_at_ms = now_ms();
+    let last_sync_ms = state.last_propagation_sync_ms.load(Ordering::Acquire);
+    if *state.background_rx.borrow()
+        && !cadence_remaining(
+            last_sync_ms,
+            requested_at_ms,
+            BACKGROUND_PROPAGATION_SYNC_INTERVAL,
+        )
+        .is_zero()
+    {
+        return;
+    }
+    // Automatic relay polling can fan out across several candidates.
+    // Do not put that background workload on an RNode-only LoRa link;
+    // explicit propagation sync and direct sends remain available; a
+    // relay-capable interface resumes polling as soon as it is active.
+    if !has_active_relay_transport_interface(&state).await {
+        return;
+    }
+    sync_auto_propagation_node(&state, &bus).await;
+    let Some(relay_hex) = state.active_propagation_node_hex.lock().await.clone() else {
+        return;
+    };
+    if state
+        .propagation_sync_inflight
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+    state
+        .last_propagation_sync_ms
+        .store(requested_at_ms, Ordering::Release);
+    info!(
+        "[sync] automatic propagation sync scheduled relay={relay_hex} limit={AUTO_PROPAGATION_SYNC_LIMIT}"
+    );
+    run_propagation_sync_job(
+        state,
+        bus,
+        Some(AUTO_PROPAGATION_SYNC_LIMIT),
+        requested_at_ms,
+        relay_hex,
+    )
+    .await;
+}
+
+/// Runs what fell due while the CPU was suspended, then answers so Android can
+/// release its wake lock.
+fn spawn_background_heartbeat(
+    state: &NodeRuntimeState,
+    bus: &EventBus,
+    resp: cb::Sender<Result<(), NodeError>>,
+) {
+    state.announce_heartbeat.notify_one();
+    let sync = run_due_propagation_sync(state.clone(), bus.clone());
+    tokio::spawn(async move {
+        tokio::join!(sync, tokio::time::sleep(BACKGROUND_HEARTBEAT_MIN_AWAKE));
+        let _ = resp.send(Ok(()));
     });
 }
 

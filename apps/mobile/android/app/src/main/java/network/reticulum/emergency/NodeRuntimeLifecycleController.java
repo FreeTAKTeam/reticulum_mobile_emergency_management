@@ -336,7 +336,7 @@ final class NodeRuntimeLifecycleController {
     private void resumeUnchangedRuntime() {
         events().start();
         events().refreshLatestRuntimeState();
-        service.startForeground(FOREGROUND_NOTIFICATION_ID, buildRuntimeNotification(true));
+        showNodeRunning();
         events().emitCachedStateToAll();
         events().emitProjectionRefreshSweepToAll();
         pluginCoordinator.setNodeRunning(true);
@@ -347,7 +347,7 @@ final class NodeRuntimeLifecycleController {
         notificationController.primeOperationalState();
         events().refreshLatestRuntimeState();
         events().start();
-        service.startForeground(FOREGROUND_NOTIFICATION_ID, buildRuntimeNotification(true));
+        showNodeRunning();
         events().emitCachedStateToAll();
         events().emitProjectionRefreshSweepToAll();
         pluginCoordinator.setNodeRunning(true);
@@ -357,9 +357,14 @@ final class NodeRuntimeLifecycleController {
         events().start();
         events().clearRuntimeReadinessFailure();
         events().refreshLatestRuntimeState();
-        service.startForeground(FOREGROUND_NOTIFICATION_ID, buildRuntimeNotification(true));
+        showNodeRunning();
         events().emitCachedStateToAll();
         events().emitProjectionRefreshSweepToAll();
+    }
+
+    private void showNodeRunning() {
+        service.startForeground(FOREGROUND_NOTIFICATION_ID, buildRuntimeNotification(true));
+        service.scheduleHeartbeat();
     }
 
     private void cleanupFailedRuntimeStart() {
@@ -443,12 +448,8 @@ final class NodeRuntimeLifecycleController {
             final JSONObject status = new JSONObject(
                 JsonPayloads.orFallback(events().latestStatusJson(), "{}")
             );
-            final JSONObject sync = new JSONObject(
-                JsonPayloads.orFallback(events().latestSyncStatusJson(), "{}")
-            );
-            final String name = status.optString("name", service.getString(R.string.app_name));
-            final String phase = sync.optString("phase", "Idle");
-            return name + " | Sync " + phase;
+            // Only text that rarely changes: every new text reposts the notification and wakes the system.
+            return status.optString("name", service.getString(R.string.app_name));
         } catch (JSONException ex) {
             return service.getString(R.string.app_name);
         }
