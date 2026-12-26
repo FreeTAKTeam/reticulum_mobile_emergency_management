@@ -156,6 +156,7 @@ fn projection_scope_to_str(scope: ProjectionScope) -> &'static str {
         ProjectionScope::PluginSensors {} => "PluginSensors",
         ProjectionScope::MapMarkers {} => "MapMarkers",
         ProjectionScope::Library {} => "Library",
+        ProjectionScope::Videos {} => "Videos",
     }
 }
 

@@ -8,11 +8,11 @@ import { toConversationRecord, toErrorEvent, toHubDirectoryUpdatedEvent, toLogEv
 import { eamProjectionRecordToPlugin, eventProjectionRecordToPlugin, legacyImportPayloadToPlugin, toEamProjectionRecord, toEamReadinessSummaryRecord, toEamTeamSummaryRecord, toEventProjectionRecord, toSavedPeerRecord, toTelemetryPositionRecord } from "./projection-converters";
 import { decodeBase64ToBytes, encodeBytesToBase64, normalizeHex, pluginRecord, toAnnounceReceivedEvent, toAnnounceRecord, toInstalledPlugin, toInterfaceStatusChangedEvent, toNodeStatus, toPeerChangedEvent, toPluginSensor, toStatusChangedEvent } from "./runtime-converters";
 import { TypedEmitter } from "./typed-emitter";
-import { CapacitorLibraryClient } from "./capacitor-library-client";
+import { CapacitorVideosClient } from "./capacitor-videos-client";
 import { classifyPluginErrors } from "./errors";
 import { toBundledPlugin, type BundledPluginHealth, type BundledPluginRecord } from "./contracts-bundled-plugins";
 
-export class CapacitorReticulumNodeClient extends CapacitorLibraryClient implements ReticulumNodeClient {
+export class CapacitorReticulumNodeClient extends CapacitorVideosClient implements ReticulumNodeClient {
   private readonly emitter = new TypedEmitter<NodeClientEvents>();
   protected readonly plugin = classifyPluginErrors(ReticulumNodePluginInstance);
   private listenerHandles: PluginListenerHandle[] = [];

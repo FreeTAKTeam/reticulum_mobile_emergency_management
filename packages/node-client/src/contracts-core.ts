@@ -79,7 +79,8 @@ export type ProjectionScope =
   | "Plugins"
   | "PluginSensors"
   | "MapMarkers"
-  | "Library";
+  | "Library"
+  | "Videos";
 
 export type PluginState =
   | "Discovered"

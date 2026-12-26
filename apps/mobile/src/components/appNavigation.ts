@@ -8,7 +8,8 @@ export type AppIcon =
   | "map"
   | "more"
   | "peers"
-  | "settings";
+  | "settings"
+  | "videos";
 
 export interface NavigationItem {
   path: string;
@@ -29,6 +30,7 @@ export const menuItems: NavigationItem[] = [
   { path: "/events", label: "Events", icon: "events" },
   { path: "/checklists", label: "Checklists", icon: "checklists" },
   { path: "/library", label: "Library", icon: "library" },
+  { path: "/videos", label: "Videos", icon: "videos" },
   { path: "/telemetry", label: "Map", icon: "map" },
   { path: "/peers", label: "Peers", icon: "peers" },
   { path: "/settings", label: "Settings", icon: "settings" },
@@ -52,6 +54,10 @@ export const iconPaths: Record<AppIcon, string[]> = {
     "M5 4.5h4v15H5z",
     "M10.5 4.5h4v15h-4z",
     "m16 5.5 3.6-1 3.3 14.3-3.6 1Z",
+  ],
+  videos: [
+    "M5.5 7h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z",
+    "m15.5 11 5-3v8l-5-3",
   ],
   "action-messages": [
     "M8 4.5h6l4 4v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2Z",

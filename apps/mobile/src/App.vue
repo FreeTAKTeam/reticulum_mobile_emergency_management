@@ -23,6 +23,7 @@ import { useMessagesStore } from "./stores/messagesStore";
 import { useSosStore } from "./stores/sosStore";
 import { useTelemetryStore } from "./stores/telemetryStore";
 import { useNodeStore } from "./stores/nodeStore";
+import { useVideosStore } from "./stores/videosStore";
 import {
   resolveAndroidRouteBackAction,
   runBackNavigationHandlers,
@@ -47,6 +48,7 @@ const eventsStore = useEventsStore();
 const checklistsStore = useChecklistsStore();
 const telemetryStore = useTelemetryStore();
 const sosStore = useSosStore();
+const videosStore = useVideosStore();
 const route = useRoute();
 const router = useRouter();
 const startupInterfaceMockEnabled = computed(() => route.query.mock === "splash-interface-loading");
@@ -165,6 +167,7 @@ onMounted(async () => {
     eventsStore.initReplication();
     checklistsStore.initReplication();
     telemetryStore.initReplication();
+    videosStore.init();
 
     const chatHistoryHydrated = await runRecoverableStartupStep(
       "chat history hydration",
@@ -301,7 +304,7 @@ const moreRouteNames = new Set([
   "events",
   "event-mecp-help",
   "message-status-help",
-  "peers", "settings", "manage-teams",
+  "peers", "settings", "manage-teams", "videos",
 ]);
 
 const moreActive = computed(() => menuOpen.value || moreRouteNames.has(String(route.name ?? "")) || route.path.startsWith("/settings/"));

@@ -333,6 +333,7 @@ include!("node/map_marker_replication.rs");
 include!("node/marker_pictures.rs");
 include!("node/library.rs");
 include!("node/library_hub.rs");
+include!("node/videos.rs");
 include!("node/checklist_template_workflows.rs");
 include!("node/plugin_map.rs");
 include!("node/plugin_relay.rs");
@@ -398,6 +399,7 @@ mod tests {
     include!("node/tests/map_markers.rs");
     include!("node/tests/marker_pictures.rs");
     include!("node/tests/library_hub.rs");
+    include!("node/tests/videos.rs");
 }
 
 include!("node/sensor_admission.rs");

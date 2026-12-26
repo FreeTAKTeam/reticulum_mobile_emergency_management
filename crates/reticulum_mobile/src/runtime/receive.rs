@@ -71,6 +71,14 @@ async fn emit_received_payload(
                     source_hex.as_deref(),
                     fields_bytes.as_deref(),
                 );
+            let persisted_video = !is_sos_message
+                && persist_received_video(
+                    state,
+                    bus,
+                    source_hex.as_deref(),
+                    message.timestamp,
+                    fields_bytes.as_deref(),
+                );
             let persisted_templates = !is_sos_message
                 && persist_received_checklist_template_answer(
                     state,
@@ -153,6 +161,7 @@ async fn emit_received_payload(
                         || persisted_marker
                         || persisted_picture
                         || persisted_library
+                        || persisted_video
                         || persisted_templates
                         || persisted_sensors,
                 )

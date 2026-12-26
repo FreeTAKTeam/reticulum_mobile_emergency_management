@@ -7,9 +7,9 @@ import { loadAppMode, persistAppMode, type AppMode } from "../utils/appMode";
 export const appMode = shallowRef<AppMode>(loadAppMode());
 export const isEssentialMode = computed(() => appMode.value === "essential");
 
-// Essential mode has no events, EAM or checklist screens; the data is still stored.
+// Essential mode has no events, EAM, checklist or video screens; the data is still stored.
 function applyNotificationMuting(mode: AppMode): void {
-  setMutedOperationalNotificationScopes(mode === "essential" ? ["eam", "event", "checklist"] : []);
+  setMutedOperationalNotificationScopes(mode === "essential" ? ["eam", "event", "checklist", "video"] : []);
 }
 applyNotificationMuting(appMode.value);
 

@@ -1,6 +1,6 @@
 import { notifyOperationalUpdate, type NotificationExtra } from "./notifications";
 
-export type OperationalNotificationScope = "eam" | "event" | "chat" | "checklist";
+export type OperationalNotificationScope = "eam" | "event" | "chat" | "checklist" | "video";
 
 /** Scopes with no screen to open (Essential mode). Set from composables/useAppMode. */
 const mutedScopes = new Set<OperationalNotificationScope>();

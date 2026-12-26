@@ -44,6 +44,7 @@ Use **More** to open:
 
 - **Action Messages**
 - **Events**
+- **Videos**
 - **Peers**
 - **Settings**
 
@@ -232,6 +233,18 @@ Use it to:
 - tell whether a location is fresh or stale
 
 If nobody has shared telemetry yet, the map may be empty.
+
+## Videos
+
+Videos lists what your team streams right now, for example from a drone or night vision. It needs an RCH hub with a video server, and you must be in the team.
+
+1. Open **More**, then **Videos**.
+2. Tap **Watch** on a video.
+3. Tap **Maximize** to fill the screen. The back button makes it small again.
+4. Tap **Stop watching** when you are done.
+
+- **Not confirmed since** means that REM has not heard from the hub lately. The video may still be live. Tap **Refresh** to ask.
+- **Watch** is off when REM is connected over LoRa only, because the picture needs a network that reaches the video server.
 
 ## Peers
 
@@ -537,6 +550,7 @@ Some pages start empty on purpose.
 | Checklists | No checklist data or templates loaded yet |
 | Map | No telemetry received yet |
 | Events | No local or shared events yet |
+| Videos | No hub, or nobody in your team streams |
 | Peers | No REM announces heard yet |
 
 An empty screen does not always mean something is wrong. It often means the app is waiting for local data, peer traffic, or a ready node.

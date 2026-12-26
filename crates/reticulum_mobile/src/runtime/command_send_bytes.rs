@@ -229,11 +229,9 @@ fn spawn_send_bytes_command(
         }
         .await;
         if let Err(err) = &result {
-            fail_unsent_marker_picture_request(
-                &state,
-                &bus,
-                metadata.as_ref().and_then(|metadata| metadata.command_id.as_deref()),
-            );
+            let command_id = metadata.as_ref().and_then(|metadata| metadata.command_id.as_deref());
+            fail_unsent_marker_picture_request(&state, &bus, command_id);
+            fail_unsent_video_request(&state, &bus, command_id);
             if !should_emit_global_send_bytes_error(send_task_class) {
                 info!(
                     "[lxmf][mission] propagation send exhausted destination={destination_hex} reason={err}"

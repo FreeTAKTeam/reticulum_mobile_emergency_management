@@ -234,6 +234,7 @@ pub enum ProjectionScope {
     PluginSensors {},
     MapMarkers {},
     Library {},
+    Videos {},
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

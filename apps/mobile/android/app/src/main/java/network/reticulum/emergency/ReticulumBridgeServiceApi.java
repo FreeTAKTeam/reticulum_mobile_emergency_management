@@ -414,4 +414,20 @@ public abstract class ReticulumBridgeServiceApi extends Service {
     public String refreshLibraryHubJson(String payloadJson) {
         return ReticulumBridge.refreshLibraryHubJson(payloadJson);
     }
+
+    public String listVideosJson() {
+        return ReticulumBridge.listVideosJson();
+    }
+
+    public String refreshVideosJson() {
+        return ReticulumBridge.refreshVideosJson();
+    }
+
+    public String requestVideoPlayJson(String payloadJson) {
+        return ReticulumBridge.requestVideoPlayJson(payloadJson);
+    }
+
+    public String takeVideoPlayJson(String payloadJson) {
+        return ReticulumBridge.takeVideoPlayJson(payloadJson);
+    }
 }

@@ -1208,6 +1208,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "r3akt-video"
+version = "0.3.0"
+source = "git+https://github.com/FreeTAKTeam/R3AKT.git?rev=77ef60b2bc7c87cc60d7b7363352ebe6aa67c504#77ef60b2bc7c87cc60d7b7363352ebe6aa67c504"
+dependencies = [
+ "rmpv",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "rand_core"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1340,6 +1349,7 @@ dependencies = [
  "r3akt-map-core",
  "r3akt-mesh-delivery",
  "r3akt-profile-rch",
+ "r3akt-video",
  "rand_core 0.6.4",
  "reticulum-mobile-jni-boundary",
  "reticulum-rs",

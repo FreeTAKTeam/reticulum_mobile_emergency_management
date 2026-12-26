@@ -4,7 +4,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -14,6 +16,7 @@ final class OperationalNotificationState {
     private final Set<String> checklistKeys = new HashSet<>();
     private final Set<String> messageIds = new HashSet<>();
     private final Set<String> missionPacketKeys = new HashSet<>();
+    private final Set<String> videoKeys = new HashSet<>();
 
     synchronized void prime() {
         messageIds.clear();
@@ -21,6 +24,8 @@ final class OperationalNotificationState {
         primeEamKeys();
         primeEventKeys();
         primeChecklistKeys();
+        videoKeys.clear();
+        takeNewVideos(ReticulumBridge.listVideosJson());
     }
 
     synchronized boolean markEam(String key) {
@@ -41,6 +46,26 @@ final class OperationalNotificationState {
 
     synchronized boolean markMissionPacket(String key) {
         return missionPacketKeys.add(key);
+    }
+
+    /** Names of the videos in this listing that are live by the hub's fresh word and were not taken before. */
+    synchronized List<String> takeNewVideos(String listingJson) {
+        final List<String> names = new ArrayList<>();
+        try {
+            final JSONArray items = new JSONObject(JsonPayloads.orFallback(listingJson, "{}")).optJSONArray("items");
+            for (int index = 0; items != null && index < items.length(); index += 1) {
+                final JSONObject item = items.optJSONObject(index);
+                if (item == null || !item.optBoolean("confirmed")) {
+                    continue;
+                }
+                if (videoKeys.add(item.optString("streamId") + ":" + item.optLong("startedAtMs"))) {
+                    names.add(item.isNull("name") ? "Unnamed video" : item.optString("name"));
+                }
+            }
+        } catch (JSONException error) {
+            android.util.Log.w("ReticulumNotificationState", "Unable to read the video list", error);
+        }
+        return names;
     }
 
     String checklistKey(JSONObject item) {

@@ -1058,6 +1058,12 @@ See [the plugin contract and limits](../plugins/gotenna/README.md).
 Browser operational projection cache policy and plugin hardening are documented in
 [Local cache and plugin hardening](security-hardening.md).
 
+## Live video
+
+RCH tells its teams over LXMF that a video started or ended, and passes on the WebRTC offer
+and answer of a player. The picture comes from a video server over IP. See
+[Live video](architecture/live-video.md).
+
 ## Essential mode
 
 The setup wizard offers **Essential** or **Full**. Essential is a UI preference

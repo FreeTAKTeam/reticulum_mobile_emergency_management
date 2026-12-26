@@ -18,8 +18,12 @@ public class ReticulumNodePluginBaseTest {
             ReticulumNodePlugin.class.getSuperclass()
         );
         assertEquals(
-            ReticulumNodeLibraryPluginApi.class,
+            ReticulumNodeVideosPluginApi.class,
             ReticulumNodeBundledPluginApi.class.getSuperclass()
+        );
+        assertEquals(
+            ReticulumNodeLibraryPluginApi.class,
+            ReticulumNodeVideosPluginApi.class.getSuperclass()
         );
         assertEquals(
             ReticulumNodeChecklistPluginApi.class,
@@ -76,6 +80,10 @@ public class ReticulumNodePluginBaseTest {
             ReticulumNodePlugin.class.getMethod("listLibraryItems", PluginCall.class).getDeclaringClass()
         );
         assertEquals(
+            ReticulumNodeVideosPluginApi.class,
+            ReticulumNodePlugin.class.getMethod("listVideos", PluginCall.class).getDeclaringClass()
+        );
+        assertEquals(
             ReticulumNodePlugin.class,
             ReticulumNodePlugin.class.getMethod("getEams", PluginCall.class).getDeclaringClass()
         );
@@ -87,7 +95,7 @@ public class ReticulumNodePluginBaseTest {
             .filter(method -> method.isAnnotationPresent(PluginMethod.class))
             .count();
 
-        assertEquals(138L, methodCount);
+        assertEquals(142L, methodCount);
         for (String name : new String[] { "listLocalPropagation", "getLocalPropagationConfig" }) {
             assertTrue(ReticulumNodePlugin.class.getMethod(name, PluginCall.class)
                 .isAnnotationPresent(PluginMethod.class));
