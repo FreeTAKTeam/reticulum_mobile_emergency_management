@@ -124,7 +124,7 @@ impl AppStateStore {
     ) -> Result<ProjectionInvalidation, NodeError> {
         let mut normalized = record.clone();
         if record.mission_uid == crate::node::COMMUNITY_MISSION_UID
-            || record.content.starts_with(crate::node::COMMUNITY_PREFIX)
+            || crate::node::is_community_status_body(&record.content)
         {
             let existing = self
                 .get_events()?
