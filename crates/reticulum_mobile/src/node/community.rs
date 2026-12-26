@@ -2,7 +2,11 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 
 pub(crate) const COMMUNITY_MISSION_UID: &str = "rem-community";
 pub(crate) const COMMUNITY_TOPIC: &str = "rem.community-status.v1";
+/// Still sent: phones on 1.9.5 and older accept only B04 (issue #417).
 pub(crate) const COMMUNITY_PREFIX: &str = "MECP/2/B04";
+/// MECP v1.5.0 Private Use code (SPEC §6.5); `rem` is the app designator (§6.1).
+const COMMUNITY_PRIVATE_USE_CODE: &str = "MECP/2/U04";
+const REM_APP_DESIGNATOR: &str = "rem";
 const COMMUNITY_PAYLOAD_PREFIX: &str = "REMCS1:";
 const COMMUNITY_MAX_FUTURE_MS: u64 = 5 * 60 * 1_000;
 const COMMUNITY_MAX_AGE_MS: u64 = 7 * 24 * 60 * 60 * 1_000;
@@ -169,6 +173,21 @@ fn encode_community_status_body(
     ))
 }
 
+/// The tokens after the code of a `MECP/2/B04` or `MECP/2/U04 rem` body.
+fn community_status_fields(body: &str) -> Option<std::str::SplitWhitespace<'_>> {
+    let mut parts = body.split_whitespace();
+    match parts.next()? {
+        COMMUNITY_PREFIX => {}
+        COMMUNITY_PRIVATE_USE_CODE if parts.next() == Some(REM_APP_DESIGNATOR) => {}
+        _ => return None,
+    }
+    Some(parts)
+}
+
+pub(crate) fn is_community_status_body(body: &str) -> bool {
+    community_status_fields(body).is_some()
+}
+
 fn parse_community_status_body(
     body: &str,
     now_ms: u64,
@@ -181,10 +200,7 @@ fn parse_community_status_body_with_staleness(
     now_ms: u64,
     allow_stale: bool,
 ) -> Result<CommunityStatusPayloadV1, NodeError> {
-    let mut parts = body.split_whitespace();
-    if parts.next() != Some(COMMUNITY_PREFIX) {
-        return Err(NodeError::InvalidConfig {});
-    }
+    let mut parts = community_status_fields(body).ok_or(NodeError::InvalidConfig {})?;
     let tag = parts.next().ok_or(NodeError::InvalidConfig {})?;
     let encoded = parts
         .next()

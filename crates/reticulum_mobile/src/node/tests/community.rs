@@ -272,3 +272,59 @@ fn set_app_settings_names_the_rejected_household_field() {
         .expect("rejection carries a reason");
     assert!(failure.message.contains("household ID"), "{}", failure.message);
 }
+
+#[test]
+fn community_status_is_received_as_b04_and_as_private_use_u04() {
+    let settings = CommunitySettingsRecord {
+        household_id: "0123456789abcdef".to_string(),
+        household_name: "North Block".to_string(),
+        status: HouseholdStatus::NeedsHelp {},
+        ..CommunitySettingsRecord::default()
+    };
+    let verified_identity = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let target = MissionReplicationTarget {
+        app_destination_hex: "cccccccccccccccccccccccccccccccc".to_string(),
+        send_mode: SendMode::Auto {},
+    };
+    for wire_code in ["MECP/2/B04", "MECP/2/U04 rem"] {
+        let now = now_ms();
+        let mut event =
+            community_event_for("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", None, &settings, false, now)
+                .expect("community event");
+        event.content = event.content.replacen(COMMUNITY_PREFIX, wire_code, 1);
+        let status = Node::new().expect("node").get_status();
+        let (body, fields) =
+            build_event_replication_payload(&status, &event, &target).expect("wire payload");
+        let received = crate::runtime::event_projection_from_fields(
+            &fields,
+            Some(&body),
+            Some("cccccccccccccccccccccccccccccccc"),
+            Some(verified_identity),
+            None,
+            now + 1,
+        )
+        .expect("received community projection");
+        assert_eq!(
+            received.uid,
+            format!("rem-community-status-v1:{verified_identity}"),
+            "{wire_code}"
+        );
+
+        let storage = prepare_storage_dir("community-wire-code");
+        let node = Node::with_storage_dir(Some(storage.to_string_lossy().as_ref())).expect("node");
+        node.upsert_event(received).expect("store received status");
+        let statuses = node.get_community_statuses().expect("household card");
+        assert_eq!(statuses.len(), 1, "{wire_code}");
+        assert_eq!(statuses[0].status, HouseholdStatus::NeedsHelp {}, "{wire_code}");
+    }
+}
+
+#[test]
+fn community_status_body_is_b04_or_u04_with_the_rem_designator() {
+    let tail = "#HH_0123456789abcdef REMCS1:e30";
+    assert!(is_community_status_body(&format!("MECP/2/B04 {tail}")));
+    assert!(is_community_status_body(&format!("MECP/2/U04 rem {tail}")));
+    assert!(!is_community_status_body(&format!("MECP/2/U04 xyz {tail}")));
+    assert!(!is_community_status_body(&format!("MECP/2/U04 {tail}")));
+    assert!(!is_community_status_body(&format!("MECP/2/M01 U04 rem {tail}")));
+}

@@ -217,7 +217,7 @@ pub(crate) fn event_projection_from_fields(
             })
             .unwrap_or_else(|| format!("log-entry-{uid}"));
         let is_community = mission_uid == crate::node::COMMUNITY_MISSION_UID
-            && content.starts_with(crate::node::COMMUNITY_PREFIX);
+            && crate::node::is_community_status_body(&content);
         let source_identity = if is_community {
             verified_source_identity
                 .and_then(normalize_hex_32)
