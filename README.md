@@ -72,6 +72,7 @@ In REM, an operator does not need to memorize the code. The Events page shows fr
 - **Chat**: Holds one-to-one LXMF conversations with peers.
 - **Checklists**: Creates and tracks shared task lists.
 - **Map**: Shows recent peer positions and SOS locations when telemetry is available.
+- **Vehicle HUD**: Optional dashboard or windshield display of markers ahead, events, chat and speed. Activate it in Settings > Plugins.
 - **More**: Opens Action Messages, Events, Peers, and Settings.
 - **Action Messages**: Captures the team status colors used by the Dashboard.
 - **Events**: Records short timeline updates using MECP.

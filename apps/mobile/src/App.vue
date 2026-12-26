@@ -6,6 +6,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
 import { iconPaths, navigationFor } from "./components/appNavigation";
 import { appMode } from "./composables/useAppMode";
+import { hudSettings } from "./composables/useHudSettings";
 import { homePathFor } from "./utils/appMode";
 import logoUrl from "./assets/rem-logo.png";
 import AppToolsMenu from "./components/AppToolsMenu.vue";
@@ -308,7 +309,7 @@ const moreRouteNames = new Set([
 ]);
 
 const moreActive = computed(() => menuOpen.value || moreRouteNames.has(String(route.name ?? "")) || route.path.startsWith("/settings/"));
-const navigation = computed(() => navigationFor(appMode.value));
+const navigation = computed(() => navigationFor(appMode.value, hudSettings.value.enabled));
 const setupActive = computed(() => route.name === "setup");
 
 function toggleMenu(): void {

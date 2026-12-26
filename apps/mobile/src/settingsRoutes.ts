@@ -63,6 +63,12 @@ export const settingsRoutes: RouteRecordRaw[] = [
     component: () => import("./views/settings/SettingsPluginsView.vue"),
   },
   {
+    path: "/settings/plugins/vehicle-hud",
+    name: "settings-vehicle-hud",
+    meta: { title: "Settings" },
+    component: () => import("./views/settings/SettingsVehicleHudView.vue"),
+  },
+  {
     path: "/settings/plugins/:pluginId",
     name: "settings-plugin-detail",
     meta: { title: "Settings" },

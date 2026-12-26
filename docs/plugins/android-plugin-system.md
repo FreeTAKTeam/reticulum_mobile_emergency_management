@@ -8,6 +8,9 @@ Android's own installer when the operator chooses **Activate**; see
 
 Plugins for decoded field devices follow the [device plugin foundation](device-plugin-foundation.md).
 
+[Vehicle HUD](vehicle-hud.md) also appears in **Settings > Plugins**, but it is a REM screen, not an
+APK, and uses none of the contract below.
+
 ## Discovery manifest
 
 Export one service using the SDK base class and the v1 action:

@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         // Register custom plugin before bridge startup.
         registerPlugin(ReticulumNodePlugin.class);
         registerPlugin(TelemetryLocationPlugin.class);
+        registerPlugin(VehicleHudPlugin.class);
         super.onCreate(savedInstanceState);
         // Capacitor applies its own default while creating the bridge.
         configureWebViewDebugging();

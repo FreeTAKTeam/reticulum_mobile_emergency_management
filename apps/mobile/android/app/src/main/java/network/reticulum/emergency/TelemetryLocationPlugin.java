@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 
@@ -23,6 +24,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @CapacitorPlugin(
     name = "TelemetryLocation",
@@ -45,6 +48,9 @@ public class TelemetryLocationPlugin extends Plugin {
     private static final long DEFAULT_MAXIMUM_AGE_MS = 5_000L;
     private static final long FALLBACK_MAXIMUM_AGE_MS = 10L * 60L * 1000L;
 
+    private static final long DEFAULT_WATCH_INTERVAL_MS = 1_000L;
+    private final Map<String, LocationWatch> watches = new ConcurrentHashMap<>();
+
     @PluginMethod
     @Override
     public void checkPermissions(PluginCall call) {
@@ -60,6 +66,67 @@ public class TelemetryLocationPlugin extends Plugin {
     @PluginMethod
     public void getCurrentPosition(PluginCall call) {
         handlePermissionRequest(call, "completeCurrentPosition", () -> resolveCurrentPosition(call));
+    }
+
+    /** Streams fixes until clearWatch. Display only: nothing is recorded or published. */
+    @PluginMethod(returnType = PluginMethod.RETURN_CALLBACK)
+    public void watchPosition(PluginCall call) {
+        call.setKeepAlive(true);
+        handlePermissionRequest(call, "completeWatchPosition", () -> startWatch(call));
+    }
+
+    @PluginMethod
+    public void clearWatch(PluginCall call) {
+        final LocationWatch watch = watches.remove(call.getString("id", ""));
+        if (watch != null) {
+            watch.stop();
+            bridge.releaseCall(watch.call);
+        }
+        call.resolve();
+    }
+
+    @PermissionCallback
+    private void completeWatchPosition(PluginCall call) {
+        if (getPermissionState(LOCATION_ALIAS) == PermissionState.GRANTED) {
+            startWatch(call);
+            return;
+        }
+        call.reject("Precise location permission denied.");
+    }
+
+    private void startWatch(PluginCall call) {
+        final LocationManager locationManager = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+        final List<String> providers = locationManager == null
+            ? new ArrayList<>()
+            : selectProviders(locationManager, true);
+        if (providers.isEmpty()) {
+            call.reject("Location services are not enabled.");
+            return;
+        }
+        final long intervalMs = normalizePositiveLong(call.getLong("intervalMs"), DEFAULT_WATCH_INTERVAL_MS);
+        // One provider only: mixing GPS with network fixes makes position, course and speed jump.
+        final LocationWatch watch = new LocationWatch(call, locationManager, providers.get(0), intervalMs);
+        watches.put(call.getCallbackId(), watch);
+        watch.start();
+    }
+
+    @Override
+    protected void handleOnPause() {
+        watches.values().forEach(LocationWatch::stop);
+        super.handleOnPause();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        watches.values().forEach(LocationWatch::start);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        watches.values().forEach(LocationWatch::stop);
+        watches.clear();
+        super.handleOnDestroy();
     }
 
     private void handlePermissionRequest(
@@ -241,6 +308,51 @@ public class TelemetryLocationPlugin extends Plugin {
         position.put("coords", coords);
         position.put("timestamp", location.getTime());
         return position;
+    }
+
+    private final class LocationWatch implements LocationListener {
+        private final PluginCall call;
+        private final LocationManager locationManager;
+        private final String provider;
+        private final long intervalMs;
+
+        LocationWatch(PluginCall call, LocationManager locationManager, String provider, long intervalMs) {
+            this.call = call;
+            this.locationManager = locationManager;
+            this.provider = provider;
+            this.intervalMs = intervalMs;
+        }
+
+        void start() {
+            try {
+                locationManager.requestLocationUpdates(provider, intervalMs, 0f, this, Looper.getMainLooper());
+            } catch (SecurityException | IllegalArgumentException ex) {
+                call.reject("Unable to access device location.");
+            }
+        }
+
+        void stop() {
+            locationManager.removeUpdates(this);
+        }
+
+        @Override
+        public void onLocationChanged(@NonNull Location location) {
+            final JSObject position = toPosition(location);
+            // Satellite time and an offline phone's clock can disagree; age is measured on one clock.
+            final long ageMs = (SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos()) / 1_000_000L;
+            position.put("timestamp", System.currentTimeMillis() - Math.max(0L, ageMs));
+            call.resolve(position);
+        }
+
+        // Framework versions before Android 11 call these on every listener.
+        @Override
+        public void onProviderEnabled(@NonNull String name) { }
+
+        @Override
+        public void onProviderDisabled(@NonNull String name) { }
+
+        @Override
+        public void onStatusChanged(String name, int status, Bundle extras) { }
     }
 
     private final class SingleFixRequest implements LocationListener {

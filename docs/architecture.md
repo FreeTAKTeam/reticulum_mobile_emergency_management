@@ -1064,6 +1064,12 @@ RCH tells its teams over LXMF that a video started or ended, and passes on the W
 and answer of a player. The picture comes from a video server over IP. See
 [Live video](architecture/live-video.md).
 
+## Vehicle HUD
+
+The HUD (`/hud`) is a read-only view over the existing marker, event and message
+projections plus a display-only position watch. It adds no runtime, protocol or replication
+behavior. See [Vehicle HUD](plugins/vehicle-hud.md).
+
 ## Essential mode
 
 The setup wizard offers **Essential** or **Full**. Essential is a UI preference

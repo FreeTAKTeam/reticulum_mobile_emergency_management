@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 
-import { telemetryLocationPlugin } from "./telemetryLocationPlugin";
+import { telemetryLocationPlugin, type TelemetryLocationPosition } from "./telemetryLocationPlugin";
 
 export interface TelemetryFix {
   lat: number;
@@ -29,6 +29,18 @@ export class TelemetryPermissionDeniedError extends Error {
 }
 
 function toFixFromWeb(position: GeolocationPosition): TelemetryFix {
+  return {
+    lat: position.coords.latitude,
+    lon: position.coords.longitude,
+    alt: position.coords.altitude ?? undefined,
+    course: position.coords.heading ?? undefined,
+    speed: position.coords.speed ?? undefined,
+    accuracy: position.coords.accuracy ?? undefined,
+    timestamp: position.timestamp,
+  };
+}
+
+function toFixFromNative(position: TelemetryLocationPosition): TelemetryFix {
   return {
     lat: position.coords.latitude,
     lon: position.coords.longitude,
@@ -129,15 +141,7 @@ export class TelemetryService {
           timeout: 15000,
           maximumAge: 5000,
         });
-        return {
-          lat: position.coords.latitude,
-          lon: position.coords.longitude,
-          alt: position.coords.altitude ?? undefined,
-          course: position.coords.heading ?? undefined,
-          speed: position.coords.speed ?? undefined,
-          accuracy: position.coords.accuracy ?? undefined,
-          timestamp: position.timestamp,
-        };
+        return toFixFromNative(position);
       } catch (error: unknown) {
         if (isPermissionDenied(error)) {
           throw new TelemetryPermissionDeniedError("Location permission denied.");
@@ -167,6 +171,42 @@ export class TelemetryService {
         },
       );
     });
+  }
+
+  /**
+   * Continuous fixes for display on this phone. Nothing is stored or published; that stays
+   * with the telemetry loop. Returns the function that stops the watch.
+   */
+  async watchPosition(
+    onFix: (fix: TelemetryFix) => void,
+    onError: (message: string) => void,
+    intervalMs = 1000,
+  ): Promise<() => void> {
+    if (Capacitor.isNativePlatform()) {
+      const id = await telemetryLocationPlugin.watchPosition({ intervalMs }, (position, error) => {
+        if (position) {
+          onFix(toFixFromNative(position));
+        } else {
+          onError(error?.message ?? "Unable to read device location.");
+        }
+      });
+      return () => {
+        void telemetryLocationPlugin.clearWatch({ id }).catch((error: unknown) => {
+          console.warn("[telemetry] location watch did not stop", error);
+        });
+      };
+    }
+    if (!("geolocation" in navigator)) {
+      throw new TelemetryUnavailableError("Geolocation API is unavailable on this device.");
+    }
+    const id = navigator.geolocation.watchPosition(
+      (position) => onFix(toFixFromWeb(position)),
+      (error) => onError(error.code === error.PERMISSION_DENIED
+        ? "Location permission denied."
+        : "Unable to read browser geolocation."),
+      { enableHighAccuracy: true, maximumAge: 0 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
   }
 }
 
