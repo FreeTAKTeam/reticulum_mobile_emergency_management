@@ -30,8 +30,11 @@ test("native origin sensors render, hide, survive style reset and suspend on fai
   });
   await expect.poll(async () => (await features()).filter((f:any)=>f.geometry.type==="MultiPolygon").length).toBe(5);
   await expect.poll(async () => page.locator(".maplibregl-canvas").count()).toBe(1);
+  // Hiding must reach the map even while MapLibre is still loading tiles.
+  await panel.evaluate((el:any) => { el.__vueParentComponent.props.map.isStyleLoaded = () => false; });
   await panel.locator("section").last().getByRole("checkbox").first().uncheck();
   await expect.poll(async () => (await features()).filter((f:any)=>f.geometry.type==="MultiPolygon").length).toBe(1);
+  await panel.evaluate((el:any) => { delete el.__vueParentComponent.props.map.isStyleLoaded; });
   await panel.locator("section").last().getByRole("checkbox").first().check();
   await panel.evaluate((el:any, nextStyle) => el.__vueParentComponent.props.map.setStyle(nextStyle), style);
   await expect.poll(async () => (await features()).filter((f:any)=>f.geometry.type==="MultiPolygon").length).toBe(5);
