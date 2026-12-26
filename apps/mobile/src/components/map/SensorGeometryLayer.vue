@@ -19,14 +19,15 @@ function remove(map: MapLibreMap | null): void {
 }
 function render(): void {
   const map = props.map;
-  if (!map?.isStyleLoaded()) return;
+  if (!map) return;
   const features = store.origins.filter((o) => store.visible(o.originId)).flatMap((o) =>
     o.sensors.filter((s) => store.visible(`${o.originId}/${s.state.sensorId}`)).flatMap((s) =>
       s.display.geojson.features));
   const data = { type: "FeatureCollection", features } as FeatureCollection;
   const source = map.getSource(SOURCE) as GeoJSONSource | undefined;
+  // isStyleLoaded() is also false while tiles load; only adding needs it, updates must not be skipped.
   if (source) source.setData(data);
-  else {
+  else if (map.isStyleLoaded()) {
     map.addSource(SOURCE, { type: "geojson", data });
     map.addLayer({ id: LAYERS[0], source: SOURCE, type: "fill", filter: ["==", ["geometry-type"], "Polygon"],
       paint: { "fill-color": "#e7b55a", "fill-opacity": 0.18, "fill-outline-color": "#e7b55a" } });
