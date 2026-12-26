@@ -102,6 +102,14 @@ async function testVoice(): Promise<void> {
         <input v-model="draft.mirrored" type="checkbox" />
         Mirror for the windshield
       </label>
+      <label class="checkbox">
+        <input v-model="draft.daylightBoost" type="checkbox" />
+        Maximum visibility in daylight
+      </label>
+      <p class="section-note">
+        In daylight the HUD turns white and bold at full brightness. For the extra brightness many phones
+        keep for direct sun, turn on Adaptive brightness in Android settings.
+      </p>
       <div class="settings-fields">
         <label>
           Colour

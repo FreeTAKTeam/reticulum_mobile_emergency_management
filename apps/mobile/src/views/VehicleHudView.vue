@@ -35,11 +35,13 @@ const { card: chatCard } = useHudFeed({
 });
 
 const showsEta = computed(() => placed.value.some((marker) => marker.etaSeconds !== undefined));
-const stageStyle = computed(() => ({
-  "--hud": hudSettings.value.color,
-  // Android dims the real backlight; without that bridge, dim the picture.
-  opacity: hasVehicleHudBridge ? 1 : hudSettings.value.brightness / 100,
+// Android dims the real backlight; without that bridge, dim the picture.
+const stageOpacity = computed(() => hasVehicleHudBridge ? 1 : hudSettings.value.brightness / 100);
+const screen = computed(() => ({
+  brightness: hudSettings.value.brightness, daylightBoost: hudSettings.value.daylightBoost,
 }));
+/** Reported by the phone's light sensor while the daylight setting is on. */
+const daylight = ref(false);
 
 const controlsVisible = ref(true);
 let controlsTimer: number | undefined;
@@ -69,10 +71,14 @@ function setAppInert(inert: boolean): void {
   document.getElementById("app")?.toggleAttribute("inert", inert);
 }
 
-watch(() => hudSettings.value.brightness, (value) => device?.setBrightness(value));
+watch(screen, (value) => device?.setScreen(value));
 
 onMounted(() => {
-  device = openHudDevice(hudSettings.value.brightness, (compass) => { source.compass.value = compass; });
+  device = openHudDevice(
+    screen.value,
+    (compass) => { source.compass.value = compass; },
+    (value) => { daylight.value = value; },
+  );
   setAppInert(true);
   window.addEventListener("keydown", onKey);
   showControls();
@@ -88,8 +94,19 @@ onBeforeUnmount(() => {
 <template>
   <!-- Outside the app shell: nothing but the HUD may light up the glass. -->
   <Teleport to="body">
-    <section class="vehicle-hud" aria-label="Vehicle HUD" data-testid="vehicle-hud" @click="showControls">
-      <div class="hud-stage" :class="{ mirrored: hudSettings.mirrored }" :style="stageStyle" data-testid="hud-stage">
+    <section
+      class="vehicle-hud"
+      :style="{ '--hud': hudSettings.color }"
+      aria-label="Vehicle HUD"
+      data-testid="vehicle-hud"
+      @click="showControls"
+    >
+      <div
+        class="hud-stage"
+        :class="{ mirrored: hudSettings.mirrored, daylight }"
+        :style="{ opacity: stageOpacity }"
+        data-testid="hud-stage"
+      >
         <HudCompass :shown="shownHeading" :heading="heading" :field-of-view="hudSettings.fieldOfView" />
         <HudMarkerLayer :markers="placed" :label-width="labelWidth" :icon-for="iconFor" :stale="status !== 'fresh'" />
         <div class="hud-bottom">

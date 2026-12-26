@@ -2,6 +2,8 @@ import { expect, test, vi } from "vitest";
 
 import { openHudDevice, type VehicleHudPlugin } from "./vehicleHud";
 
+const screen = (brightness: number) => ({ brightness, daylightBoost: true });
+
 function fakeBridge(overrides: Partial<VehicleHudPlugin> = {}) {
   const calls: string[] = [];
   const bridge = {
@@ -15,19 +17,19 @@ function fakeBridge(overrides: Partial<VehicleHudPlugin> = {}) {
 
 test("leaving the HUD restores the device after everything that was asked before", async () => {
   const { bridge, calls } = fakeBridge();
-  const device = openHudDevice(80, () => undefined, bridge);
-  device.setBrightness(40);
+  const device = openHudDevice(screen(80), () => undefined, () => undefined, bridge);
+  device.setScreen(screen(40));
   await device.close();
-  device.setBrightness(100);
+  device.setScreen(screen(100));
   await Promise.resolve();
-  expect(calls).toEqual(["enter 80", "enter 40", "remove", "exit"]);
+  expect(calls).toEqual(["enter 80", "enter 40", "remove", "remove", "exit"]);
 });
 
 test("the device is restored even when taking over the screen failed", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   const { bridge, calls } = fakeBridge({ enter: async () => { throw new Error("no window"); } });
-  await openHudDevice(80, () => undefined, bridge).close();
-  expect(calls).toEqual(["remove", "exit"]);
+  await openHudDevice(screen(80), () => undefined, () => undefined, bridge).close();
+  expect(calls).toEqual(["remove", "remove", "exit"]);
   expect(warn).toHaveBeenCalled();
   warn.mockRestore();
 });

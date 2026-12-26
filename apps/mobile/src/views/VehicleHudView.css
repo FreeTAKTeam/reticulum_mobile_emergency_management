@@ -295,6 +295,30 @@
   opacity: 0;
 }
 
+/* Daylight: white emits the most light, and thicker strokes survive a pale reflection.
+   Severity stays on the card's bar and icon; red text would be the first to wash out. */
+.hud-stage.daylight {
+  --hud: #fff;
+  -webkit-text-stroke: 0.15vmin currentcolor;
+}
+
+.daylight .hud-compass-ribbon {
+  border-bottom-width: 0.8vmin;
+}
+
+.daylight .hud-tick {
+  width: 0.8vmin;
+}
+
+.daylight .hud-card {
+  border-top-width: 1.6vmin;
+}
+
+.daylight .hud-card-head span,
+.daylight .hud-card-head time {
+  color: var(--hud);
+}
+
 /* Controls */
 .hud-controls {
   display: flex;

@@ -17,6 +17,8 @@ export interface HudSettings {
   color: string;
   /** Percent of the screen's maximum. */
   brightness: number;
+  /** In daylight, override colour and brightness with the most visible ones. */
+  daylightBoost: boolean;
   fieldOfView: number;
   maxDistanceKm: number;
   maxMarkers: number;
@@ -42,6 +44,7 @@ export const DEFAULT_HUD_SETTINGS: HudSettings = {
   mirrored: false,
   color: HUD_COLORS[0].value,
   brightness: 100,
+  daylightBoost: true,
   fieldOfView: 90,
   maxDistanceKm: 20,
   maxMarkers: 5,

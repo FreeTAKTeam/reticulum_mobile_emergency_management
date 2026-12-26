@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.os.Looper;
+import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.view.Surface;
@@ -17,8 +19,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -64,6 +69,53 @@ public class VehicleHudDeviceTest {
         hud.enter(1f);
         hud.exit();
         assertTrue(keepsScreenOn(activity));
+    }
+
+    private static float brightness(Activity activity) {
+        return activity.getWindow().getAttributes().screenBrightness;
+    }
+
+    @Test
+    public void daylightRaisesBrightnessAndDirectSunHandsItToAndroid() {
+        final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        final HudWindow hud = new HudWindow(activity);
+        hud.enter(0.4f);
+        hud.setLightLevel(HudLightSensor.DAYLIGHT);
+        assertEquals(1f, brightness(activity), 0.001f);
+
+        Settings.System.putInt(activity.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+        hud.setLightLevel(HudLightSensor.SUN);
+        assertEquals(1f, brightness(activity), 0.001f);
+        Settings.System.putInt(activity.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
+        hud.setLightLevel(HudLightSensor.SUN);
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, brightness(activity), 0.001f);
+
+        hud.setLightLevel(HudLightSensor.NIGHT);
+        assertEquals(0.4f, brightness(activity), 0.001f);
+    }
+
+    @Test
+    public void lightLevelIgnoresShortChangesAndHasHysteresis() {
+        final List<Integer> levels = new ArrayList<>();
+        final HudLightSensor light = new HudLightSensor(Robolectric.buildActivity(Activity.class).get(), levels::add);
+        light.onLux(20f);
+        light.onLux(3_000f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+        light.onLux(20f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        assertEquals(Collections.singletonList(HudLightSensor.NIGHT), levels);
+
+        light.onLux(20_000f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+        light.onLux(100f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6));
+        assertEquals(Arrays.asList(HudLightSensor.NIGHT, HudLightSensor.SUN, HudLightSensor.NIGHT), levels);
+
+        assertEquals(HudLightSensor.DAYLIGHT, HudLightSensor.levelFor(500f, HudLightSensor.DAYLIGHT));
+        assertEquals(HudLightSensor.NIGHT, HudLightSensor.levelFor(500f, HudLightSensor.NIGHT));
+        assertEquals(HudLightSensor.SUN, HudLightSensor.levelFor(5_500f, HudLightSensor.SUN));
     }
 
     /** Row-major device-to-world matrix from the world (east, north, up) directions of the device axes. */

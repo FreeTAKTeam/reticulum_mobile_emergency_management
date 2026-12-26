@@ -152,6 +152,9 @@ test.describe("demonstration", () => {
     await expect(page.getByTestId("hud-stage")).toHaveCSS("transform", "matrix(1, 0, 0, -1, 0, 0)");
     expect((await compass.boundingBox())!.y).toBeGreaterThan((await speed.boundingBox())!.y);
     await expect(page.locator(".vehicle-hud")).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    // Browsers report no light level, so switch the daylight look on by hand.
+    await page.getByTestId("hud-stage").evaluate((stage) => stage.classList.add("daylight"));
+    await expect(page.locator(".hud-speed strong")).toHaveCSS("color", "rgb(255, 255, 255)");
     // The tapped button keeps focus; the overlay must still clear the glass.
     await page.clock.runFor(6_000);
     await expect(page.locator(".hud-controls")).toHaveCSS("opacity", "0");

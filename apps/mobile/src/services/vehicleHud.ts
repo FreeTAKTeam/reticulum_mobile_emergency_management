@@ -8,13 +8,19 @@ export interface HudVoice {
   language: string;
 }
 
+export interface HudScreen {
+  brightness: number;
+  daylightBoost: boolean;
+}
+
 export interface VehicleHudPlugin {
-  enter(options: { brightness: number }): Promise<void>;
+  enter(options: HudScreen): Promise<void>;
   exit(): Promise<void>;
   speak(options: { text: string; rate: number; voice: string }): Promise<{ result: SpeakResult }>;
   stopSpeaking(): Promise<void>;
   listVoices(): Promise<{ voices: HudVoice[] }>;
   addListener(event: "compass", listener: (compass: HudCompass) => void): Promise<PluginListenerHandle>;
+  addListener(event: "daylight", listener: (event: { daylight: boolean }) => void): Promise<PluginListenerHandle>;
 }
 
 const plugin = registerPlugin<VehicleHudPlugin>("VehicleHud");
@@ -30,29 +36,33 @@ function warn(error: unknown): void {
  * quick exit can never overtake the entry and leave the phone locked in landscape.
  */
 export function openHudDevice(
-  brightness: number,
+  screen: HudScreen,
   onCompass: (compass: HudCompass) => void,
+  onDaylight: (daylight: boolean) => void,
   bridge: VehicleHudPlugin | null = hasVehicleHudBridge ? plugin : null,
-): { setBrightness: (value: number) => void; close: () => Promise<void> } {
+): { setScreen: (value: HudScreen) => void; close: () => Promise<void> } {
   if (!bridge) {
-    return { setBrightness: () => undefined, close: async () => undefined };
+    return { setScreen: () => undefined, close: async () => undefined };
   }
   let closed = false;
-  let listener: PluginListenerHandle | undefined;
-  let chain = bridge.addListener("compass", onCompass)
-    .then((handle) => { listener = handle; })
+  let listeners: PluginListenerHandle[] = [];
+  let chain = Promise.all([
+    bridge.addListener("compass", onCompass),
+    bridge.addListener("daylight", ({ daylight }) => onDaylight(daylight)),
+  ])
+    .then((handles) => { listeners = handles; })
     .catch(warn)
-    .then(() => bridge.enter({ brightness }))
+    .then(() => bridge.enter(screen))
     .catch(warn);
   return {
-    setBrightness: (value) => {
+    setScreen: (value) => {
       if (!closed) {
-        chain = chain.then(() => bridge.enter({ brightness: value })).catch(warn);
+        chain = chain.then(() => bridge.enter(value)).catch(warn);
       }
     },
     close: () => {
       closed = true;
-      chain = chain.then(() => listener?.remove()).catch(warn).then(() => bridge.exit()).catch(warn);
+      chain = chain.then(() => Promise.all(listeners.map((listener) => listener.remove()))).then(() => undefined).catch(warn).then(() => bridge.exit()).catch(warn);
       return chain;
     },
   };

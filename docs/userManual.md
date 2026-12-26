@@ -260,7 +260,8 @@ message received. It works offline.
 1. Open **Settings > Plugins > Vehicle HUD** and tap **Activate**.
 2. To read it in the windshield, turn on **Mirror for the windshield** and tap **Save**.
 3. Allow location access if REM has not asked for it yet.
-4. Turn on Do Not Disturb, so other apps do not light up the glass.
+4. Turn on Do Not Disturb, so other apps do not light up the glass. For the best view in the
+   sun, also turn on **Adaptive brightness** in Android settings.
 5. Open **More > Vehicle HUD**. Wait for the screen to turn to landscape.
 6. Lay the phone flat on the dashboard with the top of the picture toward the windshield.
    Fix it so it cannot slide.
@@ -268,6 +269,12 @@ message received. It works offline.
 Tap the screen to show **Exit HUD** and the mirror button. They are never mirrored.
 
 ![Vehicle HUD, mirrored for the windshield](screenshots/rem-vehicle-hud-mirrored.png)
+
+In daylight the HUD switches by itself to white, bold text at full brightness, whatever
+colour and brightness you chose. It switches back in a tunnel or after dark. To keep your own
+colours all day, turn off **Maximum visibility in daylight** in the HUD settings.
+
+![Vehicle HUD in daylight](screenshots/rem-vehicle-hud-daylight.png)
 
 **What the display tells you:**
 

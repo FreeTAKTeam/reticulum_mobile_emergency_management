@@ -9,17 +9,23 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Phone features of the Vehicle HUD: screen state, compass and offline speech. */
+/** Phone features of the Vehicle HUD: screen state, daylight, compass and offline speech. */
 @CapacitorPlugin(name = "VehicleHud")
 public class VehicleHudPlugin extends Plugin {
     private HudWindow window;
     private HudCompassSensor compass;
+    private HudLightSensor light;
+    private boolean daylightBoost;
     private HudSpeaker speaker;
 
     @Override
     public void load() {
         window = new HudWindow(getActivity());
         speaker = new HudSpeaker(getContext());
+        light = new HudLightSensor(getContext(), level -> {
+            window.setLightLevel(level);
+            notifyListeners("daylight", new JSObject().put("daylight", level != HudLightSensor.NIGHT));
+        });
         compass = new HudCompassSensor(getContext(), (heading, reliable) -> {
             final JSObject event = new JSObject();
             event.put("heading", heading);
@@ -29,14 +35,16 @@ public class VehicleHudPlugin extends Plugin {
         });
     }
 
-    /** Safe to call again while the HUD is open, e.g. after a brightness change. */
+    /** Safe to call again while the HUD is open, e.g. after a settings change. */
     @PluginMethod
     public void enter(PluginCall call) {
         final float brightness = call.getInt("brightness", 100) / 100f;
+        final boolean boost = call.getBoolean("daylightBoost", true);
         getActivity().runOnUiThread(() -> {
+            daylightBoost = boost;
             window.enter(brightness);
-            compass.stop();
-            compass.start();
+            stopSensors();
+            startSensors();
             call.resolve();
         });
     }
@@ -49,8 +57,22 @@ public class VehicleHudPlugin extends Plugin {
         });
     }
 
-    private void close() {
+    private void startSensors() {
+        compass.start();
+        if (daylightBoost) {
+            light.start();
+        } else {
+            window.setLightLevel(HudLightSensor.NIGHT);
+        }
+    }
+
+    private void stopSensors() {
         compass.stop();
+        light.stop();
+    }
+
+    private void close() {
+        stopSensors();
         speaker.shutdown();
         window.exit();
     }
@@ -89,7 +111,7 @@ public class VehicleHudPlugin extends Plugin {
 
     @Override
     protected void handleOnPause() {
-        compass.stop();
+        stopSensors();
         speaker.stop();
         super.handleOnPause();
     }
@@ -98,7 +120,7 @@ public class VehicleHudPlugin extends Plugin {
     protected void handleOnResume() {
         super.handleOnResume();
         if (window.isActive()) {
-            compass.start();
+            startSensors();
         }
     }
 

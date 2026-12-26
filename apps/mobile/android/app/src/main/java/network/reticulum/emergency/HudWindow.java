@@ -3,6 +3,7 @@ package network.reticulum.emergency;
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
 import android.os.Build;
+import android.provider.Settings;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -18,6 +19,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 final class HudWindow {
     private final Activity activity;
     private boolean active;
+    private float brightness;
+    private int lightLevel;
     private int savedOrientation;
     private float savedBrightness;
     private int savedCutoutMode;
@@ -27,7 +30,8 @@ final class HudWindow {
         this.activity = activity;
     }
 
-    void enter(float brightness) {
+    void enter(float requestedBrightness) {
+        brightness = Math.max(0.01f, Math.min(1f, requestedBrightness));
         final Window window = activity.getWindow();
         final WindowManager.LayoutParams attributes = window.getAttributes();
         if (!active) {
@@ -39,7 +43,7 @@ final class HudWindow {
                 savedCutoutMode = attributes.layoutInDisplayCutoutMode;
             }
         }
-        attributes.screenBrightness = Math.max(0.01f, Math.min(1f, brightness));
+        attributes.screenBrightness = effectiveBrightness();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -52,11 +56,37 @@ final class HudWindow {
         bars.hide(WindowInsetsCompat.Type.systemBars());
     }
 
+    void setLightLevel(int level) {
+        lightLevel = level;
+        if (active) {
+            final WindowManager.LayoutParams attributes = activity.getWindow().getAttributes();
+            attributes.screenBrightness = effectiveBrightness();
+            activity.getWindow().setAttributes(attributes);
+        }
+    }
+
+    /**
+     * An app may request only the normal maximum. The panel's extra sunlight range is reserved for
+     * Android's automatic brightness, so in direct sun the control goes back to Android.
+     */
+    private float effectiveBrightness() {
+        if (lightLevel == HudLightSensor.NIGHT) {
+            return brightness;
+        }
+        final boolean automatic = Settings.System.getInt(activity.getContentResolver(),
+            Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC;
+        return lightLevel == HudLightSensor.SUN && automatic
+            ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL;
+    }
+
     void exit() {
         if (!active) {
             return;
         }
         active = false;
+        lightLevel = HudLightSensor.NIGHT;
         final Window window = activity.getWindow();
         final WindowManager.LayoutParams attributes = window.getAttributes();
         attributes.screenBrightness = savedBrightness;
