@@ -67,3 +67,18 @@ fn event_update_without_position_keeps_stored_position() {
     assert_eq!(stored.content, "MECP/1/S02 updated");
     assert_eq!((stored.latitude, stored.longitude), (Some(44.0), Some(-63.0)));
 }
+
+#[test]
+fn an_event_waits_for_another_writer_instead_of_being_lost() {
+    let store = AppStateStore::new(test_storage_dir("event-write-lock").to_str()).expect("store");
+    let mut writer = store.connect().expect("second connection");
+    let transaction = writer
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .expect("hold the write lock");
+    std::thread::scope(|scope| {
+        let saving = scope.spawn(|| store.upsert_event(&parse_event(Vec::new())));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        transaction.commit().expect("release the write lock");
+        saving.join().expect("join").expect("event saved after the wait");
+    });
+}
