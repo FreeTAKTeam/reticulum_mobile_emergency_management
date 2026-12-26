@@ -46,7 +46,8 @@ speech. No code was copied.
 The Android side is `VehicleHudPlugin`, which delegates to `HudWindow` (full screen,
 landscape, screen on, brightness), `HudLightSensor`, `HudCompassSensor` and `HudSpeaker`. Leaving the HUD
 restores the previous orientation, brightness, system bars and screen timeout. Brightness is
-changed for REM's window only, never in the phone's settings.
+changed for REM's window only, never in the phone's settings. While the HUD is open, Android's
+font size setting is not applied, because HUD text is already sized to fill the screen.
 
 ## Rules
 

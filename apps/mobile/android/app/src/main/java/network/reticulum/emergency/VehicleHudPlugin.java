@@ -16,6 +16,7 @@ public class VehicleHudPlugin extends Plugin {
     private HudCompassSensor compass;
     private HudLightSensor light;
     private boolean daylightBoost;
+    private int savedTextZoom;
     private HudSpeaker speaker;
 
     @Override
@@ -42,6 +43,11 @@ public class VehicleHudPlugin extends Plugin {
         final boolean boost = call.getBoolean("daylightBoost", true);
         getActivity().runOnUiThread(() -> {
             daylightBoost = boost;
+            if (!window.isActive()) {
+                savedTextZoom = getBridge().getWebView().getSettings().getTextZoom();
+            }
+            // HUD text is sized to the screen; Android's font size would push it off the edges.
+            getBridge().getWebView().getSettings().setTextZoom(100);
             window.enter(brightness);
             stopSensors();
             startSensors();
@@ -74,6 +80,9 @@ public class VehicleHudPlugin extends Plugin {
     private void close() {
         stopSensors();
         speaker.shutdown();
+        if (window.isActive()) {
+            getBridge().getWebView().getSettings().setTextZoom(savedTextZoom);
+        }
         window.exit();
     }
 
