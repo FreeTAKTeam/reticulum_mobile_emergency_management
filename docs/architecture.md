@@ -251,12 +251,13 @@ visibility through `ReticulumBridge.setAppForeground`, and in the background the
   themselves, and returning to the foreground clears every backoff.
 
 Tokio timers stop while Android suspends the CPU, so background cadences use wall time and
-the service adds a heartbeat: an `AlarmManager` alarm that is allowed in Doze, about every
-10 minutes while the node should be running. It holds a wake lock while
+the service adds a heartbeat: an `AlarmManager` alarm that is allowed in Doze, set for 10
+minutes ahead while the node should be running. The alarm is inexact, and Android may
+deliver it up to about 17 minutes after it was set. It holds a wake lock while
 `runBackgroundHeartbeat` sends an announce and polls the relay if either is due. That is
 normally about 2 seconds, and never more than 35. A message that reaches the phone directly
 still wakes it immediately; one that waits on a relay can take about 5 minutes while the
-phone is awake, or about 10 (more if Android delays the alarm) while it sleeps.
+phone is awake, or 10 to 17 while it sleeps.
 
 An open TCP interface counts as proof that the data path is up, so the readiness check
 connects to a server only while no TCP interface is connected. `TCP_USER_TIMEOUT` (24 s)
