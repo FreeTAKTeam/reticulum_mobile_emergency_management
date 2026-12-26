@@ -1,4 +1,4 @@
-import { createReticulumNodeClient, isLibraryClient, type BundledPluginClient, type LibraryClient, type MapMarkerClient, type PluginMapSessionClient, type ReticulumNodeClient } from "@reticulum/node-client";
+import { createReticulumNodeClient, isLibraryClient, isVideosClient, type BundledPluginClient, type LibraryClient, type MapMarkerClient, type PluginMapSessionClient, type ProjectionInvalidationEvent, type ProjectionScope, type ReticulumNodeClient, type VideosClient } from "@reticulum/node-client";
 import { defineStore } from "pinia";
 import { watch } from "vue";
 
@@ -356,22 +356,35 @@ export const useNodeStore = defineStore("node", () => {
     }
     return client.value;
   }
-  // Bind even when the Library opens before init or the client is recreated.
-  function onLibraryChange(refresh: () => void): () => void {
+  // Bind even when the screen opens before init or the client is recreated.
+  function onProjectionChange(
+    scope: ProjectionScope,
+    refresh: (event?: ProjectionInvalidationEvent) => void,
+  ): () => void {
     return watch(client, (current, previous, onCleanup) => {
       if (!current) return;
       onCleanup(current.on("projectionInvalidated", (event) => {
-        if (event.scope === "Library") refresh();
+        if (event.scope === scope) refresh(event);
       }));
       if (previous) refresh();
     }, { immediate: true, flush: "sync" });
   }
+
+  const onLibraryChange = (refresh: () => void): (() => void) => onProjectionChange("Library", () => refresh());
 
   /** Library calls are native; only Android implements them today. */
   async function libraryClient(): Promise<LibraryClient> {
     await init();
     if (!isLibraryClient(client.value)) {
       throw new Error("The Library needs the Android runtime.");
+    }
+    return client.value;
+  }
+  /** Video calls are native; only Android implements them today. */
+  async function videosClient(): Promise<VideosClient> {
+    await init();
+    if (!isVideosClient(client.value)) {
+      throw new Error("Live videos need the Android app.");
     }
     return client.value;
   }
@@ -395,6 +408,8 @@ export const useNodeStore = defineStore("node", () => {
     mapMarkerClient,
     libraryClient,
     onLibraryChange,
+    videosClient,
+    onProjectionChange,
     pluginMapSessionClient,
   };
 });

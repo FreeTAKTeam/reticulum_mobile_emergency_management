@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.List;
 import org.json.JSONObject;
 import org.junit.Test;
 
@@ -22,6 +23,19 @@ public class OperationalNotificationStateTest {
         assertFalse(state.markMessage("message:1"));
         assertTrue(state.markMissionPacket("packet:1"));
         assertFalse(state.markMissionPacket("packet:1"));
+    }
+
+    @Test
+    public void eachVideoStartIsTakenOnceWhileTheHubConfirmsIt() {
+        final OperationalNotificationState state = new OperationalNotificationState();
+        final String first = "{\"streamId\":\"01\",\"startedAtMs\":1000,\"confirmed\":true,\"name\":\"Drone 1\"}";
+        final String again = "{\"streamId\":\"01\",\"startedAtMs\":2000,\"confirmed\":true,\"name\":null}";
+        final String old = "{\"streamId\":\"02\",\"startedAtMs\":1000,\"confirmed\":false,\"name\":\"Binox\"}";
+
+        assertEquals(List.of("Drone 1"), state.takeNewVideos("{\"items\":[" + first + "," + old + "]}"));
+        assertEquals(List.of(), state.takeNewVideos("{\"items\":[" + first + "]}"));
+        assertEquals(List.of("Unnamed video"), state.takeNewVideos("{\"items\":[" + again + "]}"));
+        assertEquals(List.of(), state.takeNewVideos(null));
     }
 
     @Test

@@ -39,6 +39,10 @@ public class ReticulumBridgeServiceApiTest {
         assertInherited("shareLibraryItemJson", String.class);
         assertInherited("downloadLibraryItemJson", String.class);
         assertInherited("refreshLibraryHubJson", String.class);
+        assertInherited("listVideosJson");
+        assertInherited("refreshVideosJson");
+        assertInherited("requestVideoPlayJson", String.class);
+        assertInherited("takeVideoPlayJson", String.class);
     }
 
     @Test

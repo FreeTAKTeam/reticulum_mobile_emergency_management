@@ -86,6 +86,10 @@ export interface ReticulumNodePlugin {
   shareLibraryItem(options: { itemId: string; destinationHex: string }): Promise<unknown>;
   downloadLibraryItem(options: { itemId: string }): Promise<unknown>;
   refreshLibraryHub(options: { query: LibraryQuery }): Promise<unknown>;
+  listVideos(): Promise<Record<string, unknown>>;
+  refreshVideos(): Promise<unknown>;
+  requestVideoPlay(options: { streamId: string; offer: string }): Promise<{ requestId?: unknown }>;
+  takeVideoPlay(options: { requestId: string }): Promise<Record<string, unknown>>;
   listPluginMapSessions(): Promise<{ items?: unknown }>;
   startPluginMapSession(options: {
     pluginId: string;

@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * Activation of plugin installers bundled with this REM build (REM #414). Plugins stay separate
  * Android packages: REM only hands a verified installer to Android, which asks the user to confirm.
  */
-public abstract class ReticulumNodeBundledPluginApi extends ReticulumNodeLibraryPluginApi {
+public abstract class ReticulumNodeBundledPluginApi extends ReticulumNodeVideosPluginApi {
 
     @PluginMethod
     public void listBundledPlugins(PluginCall call) {

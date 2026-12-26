@@ -367,6 +367,7 @@ final class ServiceEventCoordinator {
             "PluginSensors",
             "MapMarkers",
             "Library",
+            "Videos",
         }) {
             final JSObject payload = new JSObject();
             payload.put("scope", scope);

@@ -184,6 +184,10 @@ final class ServiceNotificationController {
             maybeNotifyInboundEvents();
         } else if ("Checklists".equals(scope)) {
             maybeNotifyInboundChecklists();
+        } else if ("Videos".equals(scope)) {
+            for (String name : state.takeNewVideos(ReticulumBridge.listVideosJson())) {
+                postBackgroundNotification("Live video", truncate(name));
+            }
         }
     }
 

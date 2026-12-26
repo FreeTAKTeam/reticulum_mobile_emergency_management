@@ -76,6 +76,11 @@ const routes = [
     component: () => import("./views/LibraryView.vue"),
   },
   {
+    path: "/videos",
+    name: "videos",
+    component: () => import("./views/VideosView.vue"),
+  },
+  {
     path: "/telemetry",
     name: "telemetry",
     component: () => import("./views/TelemetryMapView.vue"),
