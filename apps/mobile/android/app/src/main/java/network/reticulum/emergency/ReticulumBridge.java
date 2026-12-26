@@ -35,6 +35,8 @@ public final class ReticulumBridge {
     public static native String getAppSettingsJson();
     public static native int setAppSettingsJson(String payloadJson);
     public static native int updateBatteryState(int percent, boolean charging);
+    public static native int setAppForeground(boolean foreground);
+    public static native int runBackgroundHeartbeat();
     public static native String getPowerStateJson();
     public static native String listLocalPropagationJson();
     public static native String getLocalPropagationConfigJson();

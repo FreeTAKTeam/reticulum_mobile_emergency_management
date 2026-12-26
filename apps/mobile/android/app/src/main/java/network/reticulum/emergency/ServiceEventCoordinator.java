@@ -172,10 +172,6 @@ final class ServiceEventCoordinator {
         return latestStatusJson;
     }
 
-    String latestSyncStatusJson() {
-        return latestSyncStatusJson;
-    }
-
     private void handleNativeEvent(String eventName, JSObject payload) {
         if (eventName == null || eventName.isEmpty()) {
             return;
@@ -211,7 +207,7 @@ final class ServiceEventCoordinator {
         if ("sosTelemetryRequested".equals(eventName) && sosPlatformCoordinator != null) {
             sosPlatformCoordinator.submitTelemetrySnapshot();
         }
-        if ("statusChanged".equals(eventName) || "syncUpdated".equals(eventName)) {
+        if ("statusChanged".equals(eventName)) {
             notificationUpdater.update();
         }
     }

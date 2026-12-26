@@ -48,16 +48,19 @@ fn spawn_announce_tasks(
         let normal_interval_secs =
             effective_announce_interval_seconds(config.announce_interval_seconds);
         let mut power_saver_rx = power_saver_rx;
+        let heartbeat = state.announce_heartbeat.clone();
         tokio::spawn(async move {
+            let mut last_announce_ms = now_ms();
             loop {
                 let saver_active = *power_saver_rx.borrow_and_update();
-                let delay =
+                let cadence =
                     Duration::from_secs(u64::from(crate::node::effective_power_cadence_seconds(
                         normal_interval_secs,
                         saver_active,
                     )));
                 tokio::select! {
-                    _ = tokio::time::sleep(delay) => {
+                    _ = tokio::time::sleep(cadence_remaining(last_announce_ms, now_ms(), cadence)) => {
+                        last_announce_ms = now_ms();
                         announce_destinations(
                             &transport,
                             &app_destination,
@@ -67,6 +70,8 @@ fn spawn_announce_tasks(
                         )
                         .await;
                     }
+                    // The CPU may have been suspended: recompute what is left.
+                    () = heartbeat.notified() => {}
                     changed = power_saver_rx.changed() => {
                         if changed.is_err() {
                             break;

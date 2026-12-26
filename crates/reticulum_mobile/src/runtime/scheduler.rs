@@ -306,26 +306,6 @@ struct ManagedPeerLinkTarget {
     kind: ManagedPeerLinkKind,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct ManagedPeerLinkBackoff {
-    attempts: u32,
-    next_retry_at_ms: u64,
-    last_failure_reason: Option<String>,
-}
-
-impl ManagedPeerLinkBackoff {
-    fn next_delay_ms(&self) -> u64 {
-        let exponent = self
-            .attempts
-            .saturating_sub(1)
-            .min(SAVED_PEER_LINK_BACKOFF_MAX_ATTEMPTS);
-        let multiplier = 1_u64.checked_shl(exponent).unwrap_or(u64::MAX);
-        SAVED_PEER_LINK_BACKOFF_BASE_MS
-            .saturating_mul(multiplier)
-            .min(SAVED_PEER_LINK_BACKOFF_MAX_MS)
-    }
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ManagedPeerReconnectStart {
     Started(ManagedPeerLinkTarget),
@@ -342,6 +322,7 @@ struct ManagedPeerLinks {
     desired: Arc<TokioMutex<HashMap<String, ManagedPeerLinkTarget>>>,
     reconnecting: Arc<TokioMutex<HashMap<String, ManagedPeerLinkKind>>>,
     failures: Arc<TokioMutex<HashMap<String, ManagedPeerLinkBackoff>>>,
+    background_rx: Option<watch::Receiver<bool>>,
 }
 
 impl ManagedPeerLinks {
@@ -397,6 +378,10 @@ impl ManagedPeerLinks {
         }
     }
 
+    async fn clear_all_failures(&self) {
+        self.failures.lock().await.clear();
+    }
+
     async fn begin_reconnect(&self, destination_hex: &str) -> ManagedPeerReconnectStart {
         let Some(normalized) = normalize_hex_32(destination_hex) else {
             return ManagedPeerReconnectStart::NotDesired;
@@ -450,6 +435,10 @@ impl ManagedPeerLinks {
                     self.failures.lock().await.remove(normalized.as_str());
                 }
                 Err(reason) => {
+                    let background = self
+                        .background_rx
+                        .as_ref()
+                        .is_some_and(|background| *background.borrow());
                     let mut failures = self.failures.lock().await;
                     let failure = failures.entry(normalized).or_default();
                     failure.attempts = failure
@@ -457,7 +446,7 @@ impl ManagedPeerLinks {
                         .saturating_add(1)
                         .min(SAVED_PEER_LINK_BACKOFF_MAX_ATTEMPTS);
                     failure.last_failure_reason = Some(reason);
-                    failure.next_retry_at_ms = now_ms().saturating_add(failure.next_delay_ms());
+                    failure.next_retry_at_ms = now_ms().saturating_add(failure.next_delay_ms(background));
                 }
             }
         }

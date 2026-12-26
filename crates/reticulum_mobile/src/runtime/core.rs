@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     Arc, Mutex,
 };
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -45,7 +45,7 @@ use reticulum::transport::destination::{
 };
 use reticulum::transport::hash::AddressHash;
 use reticulum::transport::identity::PrivateIdentity;
-use reticulum::transport::iface::tcp_client::TcpClient;
+use reticulum::transport::iface::tcp_client::{TcpClient, TcpSocketTuning};
 use reticulum::transport::packet::{Packet, PacketDataBuffer, PacketType, PropagationType};
 use reticulum::transport::resource::ResourceEventKind;
 use rmpv::Value as MsgPackValue;
@@ -62,7 +62,9 @@ use rns_transport::iface::{IfaceRole, InterfaceMode};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use tokio::net::{lookup_host, TcpStream};
-use tokio::sync::{mpsc, watch, Mutex as TokioMutex, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{
+    mpsc, watch, Mutex as TokioMutex, Notify, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore,
+};
 
 #[path = "../runtime_projection.rs"]
 mod runtime_projection;
@@ -119,8 +121,16 @@ const SAVED_PEER_LINK_RECONNECT_DELAY: Duration = Duration::from_secs(1);
 const MANAGED_PEER_LINK_RECONNECT_TIMEOUT: Duration = Duration::from_secs(80);
 const SAVED_PEER_LINK_BACKOFF_BASE_MS: u64 = 2_000;
 const SAVED_PEER_LINK_BACKOFF_MAX_MS: u64 = 60_000;
-const SAVED_PEER_LINK_BACKOFF_MAX_ATTEMPTS: u32 = 6;
+/// With REM off screen, an unreachable peer costs radio time and nobody is waiting for it.
+/// Its next announce still reconnects it at once.
+const BACKGROUND_PEER_RETRY_INTERVAL: Duration = Duration::from_secs(15 * 60);
+const SAVED_PEER_LINK_BACKOFF_MAX_ATTEMPTS: u32 = 10;
 const AUTO_PROPAGATION_SYNC_INTERVAL: Duration = Duration::from_secs(30);
+const BACKGROUND_PROPAGATION_SYNC_INTERVAL: Duration = Duration::from_secs(5 * 60);
+/// Keeps the CPU up long enough for announces and telemetry that fell due to leave.
+const BACKGROUND_HEARTBEAT_MIN_AWAKE: Duration = Duration::from_secs(2);
+/// Closes a dead connection within one heartbeat, so the interface manager can redial.
+const TCP_CLIENT_USER_TIMEOUT: Duration = Duration::from_secs(24);
 const AUTO_PROPAGATION_SYNC_LIMIT: u32 = 100;
 const RCH_SERVER_FEATURE_CAPABILITIES: [&str; 5] = [
     "topic_broker",

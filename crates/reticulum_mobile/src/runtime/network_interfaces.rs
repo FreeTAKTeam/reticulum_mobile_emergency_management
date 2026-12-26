@@ -52,6 +52,17 @@ async fn any_tcp_endpoint_reachable(endpoints: &[String]) -> bool {
     false
 }
 
+/// An open interface already proves the path; probing it anyway would open a second
+/// connection to the server on every check.
+async fn tcp_data_path_up(registry: &ActiveInterfaceRegistry, endpoints: &[String]) -> bool {
+    let connected = registry
+        .lock()
+        .await
+        .values()
+        .any(|interface| endpoints.contains(&interface.label));
+    connected || any_tcp_endpoint_reachable(endpoints).await
+}
+
 async fn unregister_tcp_client_endpoint(
     active_interface_registry: &ActiveInterfaceRegistry,
     status: &Arc<Mutex<NodeStatus>>,
@@ -123,7 +134,12 @@ fn spawn_tcp_client_interface_manager(
                 #[cfg(test)]
                 let socket_addr = test_loopback_socket_addr(&socket_addr).to_string();
                 let iface = transport.iface_manager().lock().await.spawn(
-                    TcpClient::new_from_stream(socket_addr, stream),
+                    TcpClient::new_from_stream(socket_addr, stream).with_socket_tuning(
+                        TcpSocketTuning {
+                            tcp_user_timeout: Some(TCP_CLIENT_USER_TIMEOUT),
+                            ..TcpSocketTuning::plain()
+                        },
+                    ),
                     move |context| async move {
                         TcpClient::spawn(context).await;
                         unregister_tcp_client_endpoint(
@@ -161,6 +177,7 @@ fn spawn_tcp_client_interface_manager(
 
 fn spawn_tcp_client_readiness_monitor(
     endpoints: Vec<String>,
+    active_interface_registry: ActiveInterfaceRegistry,
     status: Arc<Mutex<NodeStatus>>,
     bus: EventBus,
 ) {
@@ -171,7 +188,7 @@ fn spawn_tcp_client_readiness_monitor(
     tokio::spawn(async move {
         let mut data_path_down = false;
         loop {
-            let reachable = any_tcp_endpoint_reachable(endpoints.as_slice()).await;
+            let reachable = tcp_data_path_up(&active_interface_registry, &endpoints).await;
             if reachable {
                 if data_path_down {
                     info!(

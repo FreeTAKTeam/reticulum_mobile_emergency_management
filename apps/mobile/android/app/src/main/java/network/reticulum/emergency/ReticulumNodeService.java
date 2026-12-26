@@ -96,6 +96,7 @@ public final class ReticulumNodeService extends ReticulumBridgeServiceApi {
     private NodeRuntimeLifecycleController runtimeController;
     private RNodeAndroidTransportManager rnodeTransportManager;
     private BatteryPowerCoordinator batteryPowerCoordinator;
+    private BackgroundHeartbeat backgroundHeartbeat;
 
     @Override
     public void onCreate() {
@@ -107,6 +108,7 @@ public final class ReticulumNodeService extends ReticulumBridgeServiceApi {
         NodeRuntimeLifecycleController.initializeStorage(
             configResolver.resolveStorageDir("").getAbsolutePath()
         );
+        ReticulumBridge.setAppForeground(isAppUiForeground());
         batteryPowerCoordinator = BatteryPowerCoordinator.forContext(this, this::updateBatteryState);
         batteryPowerCoordinator.start();
         notificationController = new ServiceNotificationController(
@@ -128,6 +130,11 @@ public final class ReticulumNodeService extends ReticulumBridgeServiceApi {
             notificationController,
             pluginCoordinator,
             configResolver
+        );
+        backgroundHeartbeat = new BackgroundHeartbeat(
+            this,
+            runtimeController::shouldBeRunning,
+            ReticulumBridge::runBackgroundHeartbeat
         );
         eventCoordinator = new ServiceEventCoordinator(
             mainHandler,
@@ -180,6 +187,9 @@ public final class ReticulumNodeService extends ReticulumBridgeServiceApi {
 
     @Override
     public void onDestroy() {
+        if (backgroundHeartbeat != null) {
+            backgroundHeartbeat.close();
+        }
         if (batteryPowerCoordinator != null) {
             batteryPowerCoordinator.close();
             batteryPowerCoordinator = null;
@@ -228,7 +238,12 @@ public final class ReticulumNodeService extends ReticulumBridgeServiceApi {
     public void setAppUiForeground(boolean foreground) {
         if (appUiForeground.getAndSet(foreground) != foreground) {
             Log.i(TAG, "appUiForeground=" + foreground);
+            ReticulumBridge.setAppForeground(foreground);
         }
+    }
+
+    void scheduleHeartbeat() {
+        backgroundHeartbeat.schedule();
     }
 
     public boolean isAppUiForeground() {

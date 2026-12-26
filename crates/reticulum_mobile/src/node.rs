@@ -66,6 +66,8 @@ use crate::types::{
 const APP_DESTINATION_NAME: (&str, &str) = ("r3akt", "emergency");
 const LXMF_DELIVERY_NAME: (&str, &str) = ("lxmf", "delivery");
 const DEFAULT_R3AKT_MISSION_UID: &str = "r3akt-default-mission";
+/// Bounds how long a heartbeat can hold Android's wake lock.
+const BACKGROUND_HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(30);
 const SEND_COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 const LXMF_SYNC_COMMAND_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const COMMAND_QUEUE_CAPACITY: usize = 256;
@@ -119,6 +121,7 @@ struct NodeInner {
     sos_detector: Arc<Mutex<SosTriggerDetector>>,
     power_state: PowerStateRecord,
     power_saver_tx: watch::Sender<bool>,
+    background_tx: watch::Sender<bool>,
     next_telemetry_publish_at_ms: Option<u64>,
     deferred_announce_capabilities: Option<String>,
     community_status_sent_in_saver: bool,
@@ -381,6 +384,7 @@ mod tests {
     include!("node/tests/team_switch.rs");
     include!("node/tests/local_team_routing.rs");
     include!("node/tests/propagation.rs");
+    include!("node/tests/background_heartbeat.rs");
     include!("node/tests/sos_sos_targets_skip_unsaved_stale_stored_rout.rs");
     include!("node/tests/sos_send_outcomes.rs");
     include!("node/tests/sos_trigger_sos_rebroadcasts_existing_active_i.rs");

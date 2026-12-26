@@ -238,6 +238,34 @@ admission. Announce and telemetry cadence becomes
 mode ends. The outbound traffic class is persisted with each message so a
 retry cannot be reclassified into a more permissive lane.
 
+### Background cadence and heartbeat
+
+Battery saver restricts what REM sends. This section covers what REM does at any battery
+level while its activity is not on screen; it blocks nothing. The service reports
+visibility through `ReticulumBridge.setAppForeground`, and in the background the runtime:
+
+- polls the propagation relay every 5 minutes instead of every 30 seconds;
+- re-requests routes to saved peers that have none every 15 minutes instead of every
+  minute, and lets a failing peer Link back off to 15 minutes instead of 1. An announce
+  from the peer clears its backoff and reconnects at once, sends still resolve routes
+  themselves, and returning to the foreground clears every backoff.
+
+Tokio timers stop while Android suspends the CPU, so background cadences use wall time and
+the service adds a heartbeat: an `AlarmManager` alarm that is allowed in Doze, about every
+10 minutes while the node should be running. It holds a wake lock while
+`runBackgroundHeartbeat` sends an announce and polls the relay if either is due. That is
+normally about 2 seconds, and never more than 35. A message that reaches the phone directly
+still wakes it immediately; one that waits on a relay can take about 5 minutes while the
+phone is awake, or about 10 (more if Android delays the alarm) while it sleeps.
+
+An open TCP interface counts as proof that the data path is up, so the readiness check
+connects to a server only while no TCP interface is connected. `TCP_USER_TIMEOUT` (24 s)
+closes a connection whose data goes unacknowledged, and the interface manager redials.
+
+The foreground notification shows the node name only: text that follows each sync would
+repost it, and wake the system, on every poll. The transport's per-packet `Info` lines are
+treated as `Debug`, so they need the `Debug` log level to appear in logcat.
+
 ## Local And RCH Multi-Team Routing
 
 RCH owns shared TEAM membership. Its version 2 `rem.registry.team_peers.list`

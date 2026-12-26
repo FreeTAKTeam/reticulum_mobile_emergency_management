@@ -152,6 +152,9 @@ pub enum Command {
         limit: Option<u32>,
         resp: cb::Sender<Result<(), NodeError>>,
     },
+    RunBackgroundHeartbeat {
+        resp: cb::Sender<Result<(), NodeError>>,
+    },
     ListAnnounces {
         resp: cb::Sender<Result<Vec<AnnounceRecord>, NodeError>>,
     },
@@ -216,6 +219,9 @@ struct NodeRuntimeState {
     send_task_permits: SendTaskPermits,
     mission_destination_locks: MissionDestinationLocks,
     power_saver_rx: watch::Receiver<bool>,
+    background_rx: watch::Receiver<bool>,
+    last_propagation_sync_ms: Arc<AtomicU64>,
+    announce_heartbeat: Arc<Notify>,
 }
 
 fn prune_expired_buffered_acknowledgements(
