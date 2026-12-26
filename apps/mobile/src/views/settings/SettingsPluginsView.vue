@@ -3,6 +3,7 @@ import { PhCaretRight as CaretRight } from "@phosphor-icons/vue";
 import { onMounted, ref } from "vue";
 
 import SettingsPage from "../../components/settings/SettingsPage.vue";
+import { hudSettings } from "../../composables/useHudSettings";
 import { usePluginCatalogueStore } from "../../stores/pluginCatalogueStore";
 
 const catalogue = usePluginCatalogueStore();
@@ -52,6 +53,22 @@ onMounted(refresh);
         </RouterLink>
       </nav>
       <p v-else class="section-note">No plugin APKs were discovered.</p>
+    </section>
+    <section class="panel settings-card">
+      <div class="config-section-header">
+        <h3>Built into REM</h3>
+        <p>Nothing to install. Turn it on when you need it.</p>
+      </div>
+      <nav class="settings-rows" aria-label="Built-in plugins">
+        <RouterLink :to="{ name: 'settings-vehicle-hud' }" class="settings-row">
+          <span class="settings-row-copy">
+            <strong>Vehicle HUD</strong>
+            <small>Markers, events and chat on the windshield.</small>
+          </span>
+          <span class="status-pill">{{ hudSettings.enabled ? "Active" : "Inactive" }}</span>
+          <CaretRight :size="18" aria-hidden="true" />
+        </RouterLink>
+      </nav>
     </section>
   </SettingsPage>
 </template>

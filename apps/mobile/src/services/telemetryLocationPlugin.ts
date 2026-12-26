@@ -29,6 +29,12 @@ interface TelemetryLocationPlugin {
   checkPermissions(): Promise<TelemetryLocationPermissionStatus>;
   requestPermissions(): Promise<TelemetryLocationPermissionStatus>;
   getCurrentPosition(options?: TelemetryLocationOptions): Promise<TelemetryLocationPosition>;
+  /** Continuous fixes for on-screen use; resolves with the ID that `clearWatch` takes. */
+  watchPosition(
+    options: { intervalMs: number },
+    callback: (position: TelemetryLocationPosition | null, error?: { message?: string }) => void,
+  ): Promise<string>;
+  clearWatch(options: { id: string }): Promise<void>;
 }
 
 export const telemetryLocationPlugin = registerPlugin<TelemetryLocationPlugin>("TelemetryLocation");

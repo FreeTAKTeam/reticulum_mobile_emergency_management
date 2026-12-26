@@ -5,6 +5,10 @@
         <intent>
             <action android:name="network.reticulum.emergency.PLUGIN_V1" />
         </intent>
+        <!-- Vehicle HUD: find the installed text-to-speech engine. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application

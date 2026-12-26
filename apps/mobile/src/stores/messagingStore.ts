@@ -290,6 +290,11 @@ export const useMessagingStore = defineStore("messaging", () => {
       }),
   );
 
+  /** Received chat, newest first, limited to what the Chat page can show. */
+  const inboundMessages = computed(() =>
+    webMessages.value.filter((message) => message.direction === "Inbound").reverse(),
+  );
+
   const conversations = computed(() => {
     if (supportsNativeNodeRuntime) {
       const nextConversations = collapseConversationItems(
@@ -392,6 +397,7 @@ export const useMessagingStore = defineStore("messaging", () => {
     selectedConversationId,
     selectedTargetMessageId,
     conversations,
+    inboundMessages,
     selectedConversation,
     activeMessages,
     messagesForConversation,

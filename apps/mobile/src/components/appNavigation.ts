@@ -4,6 +4,7 @@ export type AppIcon =
   | "checklists"
   | "dashboard"
   | "events"
+  | "hud"
   | "library"
   | "map"
   | "more"
@@ -36,6 +37,9 @@ export const menuItems: NavigationItem[] = [
   { path: "/settings", label: "Settings", icon: "settings" },
 ];
 
+/** Offered only while the built-in Vehicle HUD plugin is active. */
+const hudItem: NavigationItem = { path: "/hud", label: "Vehicle HUD", icon: "hud" };
+
 const essentialFooterItems: NavigationItem[] = [
   { path: "/inbox", label: "Chat", icon: "chat" },
   { path: "/peers", label: "Peers", icon: "peers" },
@@ -43,10 +47,10 @@ const essentialFooterItems: NavigationItem[] = [
 const ESSENTIAL_MENU_PATHS = new Set(["/inbox", "/peers", "/settings"]);
 
 /** Essential mode shows chat and peers only; see utils/appMode.ts for the route allowlist. */
-export function navigationFor(mode: "full" | "essential"): { footer: NavigationItem[]; menu: NavigationItem[] } {
+export function navigationFor(mode: "full" | "essential", hudActive = false): { footer: NavigationItem[]; menu: NavigationItem[] } {
   return mode === "essential"
     ? { footer: essentialFooterItems, menu: menuItems.filter((item) => ESSENTIAL_MENU_PATHS.has(item.path)) }
-    : { footer: footerItems, menu: menuItems };
+    : { footer: footerItems, menu: hudActive ? [...menuItems, hudItem] : menuItems };
 }
 
 export const iconPaths: Record<AppIcon, string[]> = {
@@ -83,6 +87,11 @@ export const iconPaths: Record<AppIcon, string[]> = {
     "M14 16h5v3h-5z",
   ],
   events: ["M12 4.5 19 18.5H5z", "M12 9v4", "M12 16.2h.01"],
+  hud: [
+    "M4 15a8 8 0 0 1 16 0",
+    "m12 15 3.5-4.5",
+    "M4 19h16",
+  ],
   map: [
     "M12 20.5s5-4.7 5-9.1a5 5 0 1 0-10 0c0 4.4 5 9.1 5 9.1Z",
     "M12 13.2a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z",

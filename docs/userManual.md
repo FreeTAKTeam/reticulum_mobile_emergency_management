@@ -47,6 +47,7 @@ Use **More** to open:
 - **Videos**
 - **Peers**
 - **Settings**
+- **Vehicle HUD** (only after you activate it)
 
 ## Dashboard
 
@@ -245,6 +246,44 @@ Videos lists what your team streams right now, for example from a drone or night
 
 - **Not confirmed since** means that REM has not heard from the hub lately. The video may still be live. Tap **Refresh** to ask.
 - **Watch** is off when REM is connected over LoRa only, because the picture needs a network that reaches the video server.
+
+## Vehicle HUD
+
+![Vehicle HUD](screenshots/rem-vehicle-hud.png)
+
+Vehicle HUD turns the phone into a dark, high-contrast display for the dashboard. It shows
+your heading, the markers ahead of you, your speed, the latest event and the latest chat
+message received. It works offline.
+
+**Set it up while parked:**
+
+1. Open **Settings > Plugins > Vehicle HUD** and tap **Activate**.
+2. To read it in the windshield, turn on **Mirror for the windshield** and tap **Save**.
+3. Allow location access if REM has not asked for it yet.
+4. Turn on Do Not Disturb, so other apps do not light up the glass.
+5. Open **More > Vehicle HUD**. Wait for the screen to turn to landscape.
+6. Lay the phone flat on the dashboard with the top of the picture toward the windshield.
+   Fix it so it cannot slide.
+
+Tap the screen to show **Exit HUD** and the mirror button. They are never mirrored.
+
+![Vehicle HUD, mirrored for the windshield](screenshots/rem-vehicle-hud-mirrored.png)
+
+**What the display tells you:**
+
+- Times marked `~` are straight-line estimates, not road times. They are hidden when you are
+  stopped or moving slowly.
+- Dimmed markers mean the GPS position is getting old. **GPS signal lost** means your speed
+  cannot be shown.
+- **Compass unreliable** means the direction may be wrong. It corrects itself once you drive.
+- A Mayday stays on the event card ahead of routine events.
+
+The same settings page changes colour, brightness, units, how far ahead to look, how long
+cards stay, and whether message text is hidden. Speech is off at first. You can turn it on
+separately for chat, events, critical events and approaching markers.
+
+Vehicle HUD is a display aid, not a certified driving instrument. Do not operate it while
+driving. The floating SOS button is hidden while it is open, so exit first to use it.
 
 ## Peers
 

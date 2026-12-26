@@ -1,10 +1,12 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 
 import { appMode } from "./composables/useAppMode";
+import { hudSettings } from "./composables/useHudSettings";
 import { settingsRoutes } from "./settingsRoutes";
 import { homePathFor, isRouteAllowed } from "./utils/appMode";
+import { isHudDemoRoute } from "./utils/hudDemoGate";
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   {
     path: "/",
     redirect: () => homePathFor(appMode.value),
@@ -84,6 +86,14 @@ const routes = [
     path: "/telemetry",
     name: "telemetry",
     component: () => import("./views/TelemetryMapView.vue"),
+  },
+  {
+    path: "/hud",
+    name: "vehicle-hud",
+    component: () => import("./views/VehicleHudView.vue"),
+    beforeEnter: (to) => hudSettings.value.enabled || isHudDemoRoute(to.query)
+      ? true
+      : { name: "settings-vehicle-hud" },
   },
 ];
 

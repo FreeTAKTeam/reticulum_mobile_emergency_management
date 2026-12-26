@@ -8,6 +8,7 @@ Markdown is the authoritative documentation format for the current REM source.
 - [Runtime ownership](runtime-modules.md)
 - [Android plugin system](plugins/android-plugin-system.md)
 - [Device plugin foundation](plugins/device-plugin-foundation.md)
+- [Vehicle HUD](plugins/vehicle-hud.md)
 - [Android development and release builds](../apps/mobile/README.md)
 - [1.5.4 release notes](releases/1.5.4.md)
 - [1.5.3 release notes](releases/1.5.3.md)

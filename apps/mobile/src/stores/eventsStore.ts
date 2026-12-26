@@ -245,9 +245,17 @@ export const useEventsStore = defineStore("events", () => {
     .sort((left, right) => getEventUpdatedAt(right) - getEventUpdatedAt(left))
     .map((entry) => toTimelineRecord(entry)));
 
+  /** Events received from others, newest first; the operator's own events are left out. */
+  const incomingRecords = computed(() => {
+    const own = new Set(Object.values(byUid.value).filter(isLocalEventRecord).map(getEventUid));
+    return records.value.filter((record) => !own.has(record.uid));
+  });
+  /** False until stored history is loaded, so callers can tell history from new arrivals. */
+  const hydrated = computed(() => initialized.value && (!supportsNativeNodeRuntime || notificationsPrimed.value));
+
   const communityRecords = computed(() => nativeCommunityRecords.value
     .filter((entry) => Date.now() - entry.updatedAtMs <= 7 * 24 * 60 * 60_000)
     .sort((left, right) => right.updatedAtMs - left.updatedAtMs));
 
-  return { records, communityRecords, init, initReplication, upsertLocal, deleteLocal };
+  return { records, incomingRecords, hydrated, communityRecords, init, initReplication, upsertLocal, deleteLocal };
 });

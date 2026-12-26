@@ -1,0 +1,341 @@
+/* Shared by the view and components/hud, so not scoped; everything is prefixed. */
+.vehicle-hud {
+  background: #000;
+  color: #fff;
+  font-family: var(--font-ui);
+  inset: 0;
+  overflow: hidden;
+  position: fixed;
+  user-select: none;
+  z-index: 1000;
+}
+
+.hud-stage {
+  color: var(--hud);
+  display: grid;
+  grid-template-rows: 21vmin minmax(0, 1fr) 33vmin;
+  inset: 0;
+  position: absolute;
+}
+
+/* The glass flips the picture top to bottom; this flips it back. */
+.hud-stage.mirrored {
+  transform: scaleY(-1);
+}
+
+.hud-stage p,
+.hud-stage h2 {
+  margin: 0;
+}
+
+/* Compass */
+.hud-compass {
+  position: relative;
+}
+
+.hud-compass-ribbon {
+  border-bottom: 0.4vmin solid currentcolor;
+  height: 10vmin;
+  overflow: hidden;
+  position: relative;
+}
+
+.hud-tick {
+  background: currentcolor;
+  bottom: 0;
+  height: 2vmin;
+  position: absolute;
+  width: 0.4vmin;
+}
+
+.hud-tick.labelled {
+  height: 3vmin;
+}
+
+.hud-tick b {
+  bottom: 3.2vmin;
+  font-size: 4.2vmin;
+  font-weight: 600;
+  left: 50%;
+  line-height: 1;
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.hud-tick.major b {
+  font-size: 6vmin;
+  font-weight: 800;
+}
+
+.hud-compass-pointer {
+  border: 2vmin solid transparent;
+  border-bottom-color: currentcolor;
+  border-top: 0;
+  left: 50%;
+  position: absolute;
+  top: 10.6vmin;
+  transform: translateX(-50%);
+}
+
+.hud-heading {
+  align-items: baseline;
+  display: flex;
+  gap: 2vmin;
+  justify-content: center;
+  left: 0;
+  line-height: 1;
+  position: absolute;
+  right: 0;
+  top: 13.4vmin;
+}
+
+.hud-heading strong {
+  font-size: 7vmin;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-heading small {
+  font-size: 3.6vmin;
+}
+
+.hud-compass.unreliable .hud-compass-ribbon {
+  opacity: 0.45;
+}
+
+.hud-compass.unreliable small,
+.hud-speed .warning {
+  color: #ffc533;
+}
+
+/* Markers */
+.hud-markers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+
+.hud-markers.stale {
+  opacity: 0.45;
+}
+
+.hud-marker {
+  align-items: center;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 4.2vmin;
+  font-weight: 700;
+  left: 0;
+  line-height: 1.08;
+  position: absolute;
+}
+
+.hud-marker[data-row="1"] {
+  bottom: 50%;
+}
+
+.hud-marker svg {
+  height: 7vmin;
+  width: 7vmin;
+}
+
+.hud-marker strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Bottom row: event, speed, chat */
+.hud-bottom {
+  align-items: end;
+  display: grid;
+  gap: 2vmin;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding: 1vmin calc(2vmin + env(safe-area-inset-right, 0px)) 2vmin calc(2vmin + env(safe-area-inset-left, 0px));
+}
+
+.hud-panel {
+  align-self: stretch;
+  display: grid;
+  min-width: 0;
+}
+
+.hud-card {
+  align-content: start;
+  border-top: 0.6vmin solid var(--card, currentcolor);
+  display: grid;
+  gap: 0.8vmin;
+  grid-area: 1 / 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding-top: 1vmin;
+}
+
+.hud-card-head {
+  align-items: center;
+  color: var(--card, currentcolor);
+  display: flex;
+  font-size: 4.6vmin;
+  font-weight: 800;
+  gap: 1.4vmin;
+  line-height: 1.1;
+}
+
+.hud-card-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-card-head svg {
+  flex: none;
+  height: 6vmin;
+  stroke: currentcolor;
+  stroke-width: 2;
+  width: 6vmin;
+}
+
+.hud-card-head time {
+  flex: none;
+  font-size: 3.6vmin;
+  font-weight: 600;
+  margin-left: auto;
+}
+
+.hud-card h2 {
+  color: inherit;
+  display: -webkit-box;
+  font-family: inherit;
+  font-size: 5.2vmin;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.1;
+  overflow: hidden;
+}
+
+.hud-card h2::first-letter {
+  text-transform: uppercase;
+}
+
+.hud-card-text {
+  display: -webkit-box;
+  font-size: 4.6vmin;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-height: 1.15;
+  overflow: hidden;
+}
+
+.hud-event .hud-card-text {
+  -webkit-line-clamp: 1;
+}
+
+.hud-card-from {
+  font-size: 4vmin;
+  font-weight: 600;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Same severity colours as the Events page. */
+.hud-event.severity-red { --card: #ff3648; }
+.hud-event.severity-yellow { --card: #f5cc19; }
+.hud-event.severity-green { --card: #16ce79; }
+
+.hud-event.critical {
+  border-top-width: 1.6vmin;
+}
+
+.hud-speed {
+  line-height: 1;
+  min-width: 34vmin;
+  text-align: center;
+}
+
+.hud-speed strong {
+  display: block;
+  font-size: 19vmin;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.hud-speed span {
+  font-size: 4.6vmin;
+}
+
+.hud-speed small {
+  display: block;
+  font-size: 3.2vmin;
+  margin-inline: auto;
+  max-width: 46vmin;
+  min-height: 1em;
+  padding-top: 0.6vmin;
+}
+
+.hud-demo {
+  font-size: 3.6vmin;
+  font-weight: 800;
+  position: absolute;
+  right: 2vmin;
+  top: 13.4vmin;
+}
+
+.hud-fade-enter-active,
+.hud-fade-leave-active {
+  transition: opacity 600ms ease;
+}
+
+.hud-fade-enter-from,
+.hud-fade-leave-to {
+  opacity: 0;
+}
+
+/* Controls */
+.hud-controls {
+  display: flex;
+  gap: 1rem;
+  left: 50%;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 40%;
+  transform: translateX(-50%);
+  transition: opacity 200ms ease;
+}
+
+.hud-controls.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Keyboard focus only: a tapped button keeps plain focus and would pin the overlay open.
+   Kept apart from the rule above, which must survive a WebView without :has(). */
+.hud-controls:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hud-controls button {
+  --btn-bg: #111;
+  --btn-border: #888;
+  --btn-color: #fff;
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  border-radius: 12px;
+  color: var(--btn-color);
+  font-size: 1.1rem;
+  min-height: 3.4rem;
+  min-width: 8.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-fade-enter-active,
+  .hud-fade-leave-active {
+    transition: none;
+  }
+}
