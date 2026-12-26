@@ -31,6 +31,11 @@ async fn saturated_normal_commands_do_not_consume_priority_capacity() {
         queued_tx,
         async { Ok::<(), NodeError>(()) },
     );
+    // The dispatcher holds one command while it waits for a worker, so fill the slot that frees.
+    while executor.work.capacity() == 0 {
+        tokio::task::yield_now().await;
+    }
+    executor.spawn_detached(RuntimeCommandLane::Normal, RuntimeCommandClass::Work, async {});
     let (rejected_tx, rejected_rx) = cb::bounded(1);
     executor.spawn(
         RuntimeCommandLane::Normal,
