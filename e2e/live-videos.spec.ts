@@ -7,10 +7,11 @@ interface HubSetup {
   refusal?: string;
 }
 
-/** Opens Videos with a hub that lists two videos, one of them long unconfirmed. */
+/** Opens the Videos tab of the Library with a hub that lists two videos, one of them long unconfirmed. */
 async function openVideos(page: Page, setup: HubSetup = {}): Promise<void> {
   await seedAppStorage(page, { settings: defaultSettings });
-  await gotoApp(page, "/videos");
+  await gotoApp(page, "/library");
+  await page.getByRole("navigation", { name: "Library source" }).getByRole("button", { name: "Videos" }).click();
   await page.getByRole("heading", { name: "Live videos" }).waitFor();
   await page.evaluate(async ({ network = true, refusal }) => {
     const node = (await import("/src/stores/nodeStore.ts")).useNodeStore();
@@ -109,4 +110,15 @@ test("a refusal of the hub is told in words and can be tried again", async ({ pa
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.getByRole("button", { name: "Stop watching" }).click();
   await expect(page.locator("video")).toHaveCount(0);
+});
+
+test("the old address opens the Videos tab, and another tab leaves it", async ({ page }) => {
+  await seedAppStorage(page, { settings: defaultSettings });
+  await gotoApp(page, "/videos");
+  await expect(page).toHaveURL(/\/library\/videos$/);
+  await expect(page.getByRole("heading", { name: "Live videos" })).toBeVisible();
+  await page.getByRole("button", { name: "On Device" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole("heading", { name: "Live videos" })).toHaveCount(0);
+  await expect(page.getByLabel("Search the library")).toBeVisible();
 });

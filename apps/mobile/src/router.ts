@@ -73,14 +73,14 @@ const routes: RouteRecordRaw[] = [
     component: () => import("./views/PeersDiscoveryView.vue"),
   },
   {
-    path: "/library",
+    path: "/library/:tab(videos)?",
     name: "library",
     component: () => import("./views/LibraryView.vue"),
   },
   {
+    // Notifications of earlier versions still open this path.
     path: "/videos",
-    name: "videos",
-    component: () => import("./views/VideosView.vue"),
+    redirect: "/library/videos",
   },
   {
     path: "/telemetry",
