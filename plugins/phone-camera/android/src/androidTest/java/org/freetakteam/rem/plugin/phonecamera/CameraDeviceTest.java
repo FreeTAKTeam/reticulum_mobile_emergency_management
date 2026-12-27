@@ -74,12 +74,7 @@ public final class CameraDeviceTest {
                     assertTrue("a picture came before what decodes it", parameters);
                 }
                 assertTrue("no keyframe", keyframe);
-                long before = Long.MIN_VALUE;
-                for (Long time = times.poll(); time != null; time = times.poll()) {
-                    // The first buffer holds no picture, so its time means nothing.
-                    if (before > 0) assertTrue("pictures are out of order", time > before);
-                    before = time;
-                }
+                assertTrue("pictures are out of order: " + times, inOrder(times));
                 source.stopEncoding();
                 Thread.sleep(1_000);
                 buffers.clear();
@@ -89,6 +84,17 @@ public final class CameraDeviceTest {
             }
         }
         assertTrue(lost.isEmpty());
+    }
+
+    /** The first buffer holds no picture, so its time means nothing. */
+    private static boolean inOrder(Iterable<Long> times) {
+        long before = Long.MIN_VALUE;
+        int index = 0;
+        for (long time : times) {
+            if (index++ > 0 && time <= before) return false;
+            if (index > 1) before = time;
+        }
+        return true;
     }
 
     /** Whether a unit of this type follows a start code. */
