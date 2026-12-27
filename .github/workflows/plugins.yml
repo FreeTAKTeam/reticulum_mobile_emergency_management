@@ -119,6 +119,9 @@ jobs:
             :watch-status-plugin:assembleDebug \
             :map-fixture-plugin:testDebugUnitTest \
             :map-fixture-plugin:assembleDebug
+      - name: Test the instrumentation result check
+        working-directory: rem
+        run: node --test tools/android/*.test.mjs
       - name: Enable emulator hardware acceleration
         run: sudo chmod 666 /dev/kvm || true
       - name: Exercise plugin discovery and Binder integration
@@ -132,7 +135,7 @@ jobs:
             adb install -r rem/plugins/map-fixture/android/build/outputs/apk/debug/map-fixture-plugin-debug.apk
             bash rem/apps/mobile/android/gradlew -p rem/apps/mobile/android :app:installDebug :app:installDebugAndroidTest
             adb logcat -c
-            adb shell am instrument -w -r -e class network.reticulum.emergency.plugins.PluginBinderIntegrationTest,network.reticulum.emergency.plugins.PluginMapFixtureIntegrationTest network.reticulum.emergency.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d '*:E'; exit 1; }
+            bash rem/tools/android/run-instrumentation.sh -e class network.reticulum.emergency.plugins.PluginBinderIntegrationTest,network.reticulum.emergency.plugins.PluginMapFixtureIntegrationTest network.reticulum.emergency.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d '*:E'; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: rem-plugin-sdk
