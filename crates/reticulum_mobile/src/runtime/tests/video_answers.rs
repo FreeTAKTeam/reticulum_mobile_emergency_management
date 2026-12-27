@@ -65,7 +65,48 @@ fn hub_video_answers_fill_the_list_and_end_the_request_to_watch() {
     ] {
         store.start_video_request(id, VideoRequestKind::Play, now).unwrap();
         assert_eq!(apply(&fields).as_deref(), Some(id));
-        assert_eq!(store.take_video_play_request(id, now).unwrap(), expected);
+        assert_eq!(store.take_video_request(id, VideoRequestKind::Play, now).unwrap(), expected);
+    }
+    drop(store);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_address_for_a_video_of_this_device_is_checked_and_given_once() {
+    use crate::app_state::{VideoRequestKind, VideoRequestState};
+    use r3akt_profile_rch::CommandResultStatus::{Completed, Rejected};
+    let dir = std::env::temp_dir().join(format!("rem-video-address-{}", now_ms()));
+    let store = AppStateStore::new(Some(dir.to_str().unwrap())).unwrap();
+    let now = crate::numeric::u64_to_i64_saturating(now_ms());
+    let take = |id: &str| store.take_video_request(id, VideoRequestKind::Publish, now).unwrap();
+    let url = "rtmp://video.example.org:1935/r3v-0011223344556677?user=rch&pass=k";
+    let result = |url: &str| serde_json::json!({
+        "status": "ok", "stream_id": "0011223344556677", "url": url, "keep_minutes": 10,
+    });
+    let refused = |reason: &str| VideoRequestState::Refused { reason: reason.into() };
+    for (id, fields, expected) in [
+        (
+            "video-publish-1",
+            video_answer_fields("video-publish-1", Completed, None, result(url)),
+            VideoRequestState::Answered {
+                answer: serde_json::json!({"streamId": "0011223344556677", "url": url}).to_string(),
+            },
+        ),
+        (
+            "video-publish-2",
+            video_answer_fields("video-publish-2", Completed, None, result("https://example.org/")),
+            refused("invalid_answer"),
+        ),
+        (
+            "video-publish-3",
+            video_answer_fields("video-publish-3", Rejected, Some("unauthorized"), serde_json::Value::Null),
+            refused("unauthorized"),
+        ),
+    ] {
+        store.start_video_request(id, VideoRequestKind::Publish, now).unwrap();
+        assert_eq!(apply_video_answers(&store, VIDEO_TEST_HUB, &fields, now).as_deref(), Some(id));
+        assert_eq!(take(id), expected);
+        assert_eq!(take(id), VideoRequestState::Lost, "the key is not kept");
     }
     drop(store);
     let _ = std::fs::remove_dir_all(dir);

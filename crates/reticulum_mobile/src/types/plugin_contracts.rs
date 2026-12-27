@@ -53,6 +53,9 @@ pub struct PluginCapabilityRecord {
     pub sensor_geometry_share: bool,
     #[serde(default)]
     pub sensor_video_share: bool,
+    /// API 1.6: send live video, to an address that the hub gives this device.
+    #[serde(default)]
+    pub video_publish: bool,
 }
 
 impl PluginCapabilityRecord {
@@ -73,6 +76,7 @@ impl PluginCapabilityRecord {
             && (!self.origin_telemetry_publish || declared.origin_telemetry_publish)
             && (!self.sensor_geometry_share || declared.sensor_geometry_share)
             && (!self.sensor_video_share || declared.sensor_video_share)
+            && (!self.video_publish || declared.video_publish)
     }
 }
 
