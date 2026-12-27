@@ -62,6 +62,8 @@ request returns the current node status, operational summary, EAM readiness, lat
 and latest telemetry position. The operation is rejected unless the plugin declares and is granted
 that capability.
 
+API 1.6 adds `video.publish`; see [Live video](#live-video-16).
+
 API 1.2 and 1.3 add the map API described in [Map API](#map-api-12-13). REM negotiates the API
 minor at bind time: the session JSON passed to `start()` carries `apiMinor`, the lower of the
 host's and the plugin's minor. A plugin declaring a newer minor than the host is `Incompatible`
@@ -253,7 +255,10 @@ Each offline release contains `rem-complete.apk`, `rem-light.apk`, `rem-light.aa
 `BUILD-INFO.txt`. Transfer either the complete APK or the light APK and the desired individual
 plugin APKs. Both REM APKs use the same application ID, version, and signing certificate.
 
-The complete APK carries the four plugin installers and their catalogue as assets. Nothing is
+`phone-camera.apk` joins them when the build has its signing key, `phone-camera-keystore.properties`; without it the
+script warns and leaves the plugin out.
+
+The complete APK carries the plugin installers and their catalogue as assets. Nothing is
 copied or installed until the operator activates a plugin in Settings → Plugins. The light APK
 carries no installers and lists only plugins that are already installed.
 
@@ -423,6 +428,43 @@ Received raw bytes, bounded fragment snapshots and pending admissions are only
 internal custody. A separate pending-sent receipt survives native recording failures without retransmitting the radio message. Terminal `InvalidRequest` is rejected visibly and does not block later receptions. The operator reads chat in normal REM conversations and events
 in the native event timeline. The APK is independently built and is not yet in
 the existing offline release bundle.
+
+## Live video (1.6)
+
+A plugin with a picture can send it to the team. It needs API minor 6 and the grant `videoPublish`.
+REM asks the hub for an address and hands it over; the video goes from the plugin to the hub's
+video server and never through REM. [Live video](../architecture/live-video.md#sending) has the
+whole path.
+
+| Operation | Payload | Result |
+|---|---|---|
+| `video.publish` | `{device, name?}` | `{requestId}` |
+| `video.publish.take` | `{requestId}` | `{state}`, with `streamId` and `url` when `answered`, or `reason` when `refused` |
+| `video.unpublish` | `{streamId}` | `{requested: true}` |
+
+- `device` is `camera`, `binox`, `nightVision` or `drone`. Without `name` the video carries the name
+  of the person who uses REM. REM cuts a name to the 24 bytes that the hub takes.
+- `state` is `waiting`, `answered`, `refused`, `unsent` (the request never left this device) or
+  `lost` (no answer within 45 seconds). Ask every quarter of a second or slower while it is
+  `waiting`. An ended request is given once.
+- `url` is an RTMP address with a key. Keep it in memory only, and never log or show it. The hub
+  opens it within 3 seconds and withdraws it after 10 minutes without a video.
+- `reason` is the hub's code, such as `unauthorized`, `stopped` or `video_off`.
+- `NoHub` as an error means that REM is stopped or has no hub.
+
+The SDK's `VideoHost` and `VideoBroadcast` do all of this, so a plugin only supplies H.264.
+
+A plugin that sends video has a screen for it. Name the exported activity in the service's
+metadata, and REM opens it from **Videos** while the plugin runs and has the grant:
+
+```xml
+<meta-data android:name="rem.plugin.videoActivity" android:value="org.example.plugin.CameraActivity" />
+```
+
+REM only opens the screen. Start sending when the person presses a button there, since another app
+could open an exported activity too.
+
+[`plugins/phone-camera`](../../plugins/phone-camera/README.md) is the reference.
 
 ### Plugin lifecycle threading
 

@@ -110,3 +110,29 @@ test("a refusal of the hub is told in words and can be tried again", async ({ pa
   await page.getByRole("button", { name: "Stop watching" }).click();
   await expect(page.locator("video")).toHaveCount(0);
 });
+
+test("only a running plugin that may send video can be opened, and it is told why it does not open", async ({ page }) => {
+  await openVideos(page);
+  await expect(page.getByText("A plugin sends the video, for example Phone Camera.")).toBeVisible();
+  await page.evaluate(async () => {
+    const node = (await import("/src/stores/nodeStore.ts")).useNodeStore();
+    const client = await node.pluginMapSessionClient();
+    const plugin = (pluginId: string, displayName: string, videoPublish: boolean, state = "Running") => ({
+      pluginId, displayName, state, version: "1.0.0", apiMajor: 1, apiMinor: 6, trusted: true, enabled: true,
+      packageName: pluginId, serviceClassName: "Service", publisherFingerprint: "ab", publisherHistory: [],
+      androidPermissions: [], messages: [], updatedAtMs: 1,
+      declaredCapabilities: { videoPublish }, grantedCapabilities: { videoPublish },
+    });
+    node.plugins = [
+      plugin("org.example.camera", "Phone Camera", true),
+      plugin("org.example.binox", "Binox", true, "Stopped"),
+      plugin("org.example.heart", "Heart Rate", false),
+    ];
+    client.openVideoPlugin = async (pluginId: string) => { throw new Error(`${pluginId} has no video screen.`); };
+  });
+  const senders = page.getByRole("list", { name: "Plugins that send video" });
+  await expect(senders.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Open Binox" })).toBeDisabled();
+  await page.getByRole("button", { name: "Open Phone Camera" }).click();
+  await expect(page.getByRole("alert")).toHaveText("org.example.camera has no video screen.");
+});

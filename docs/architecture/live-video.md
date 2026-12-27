@@ -47,7 +47,22 @@ The player is part of REM and runs in its WebView, so it needs no extra app. Onl
 
 A new live video is notified once per start: by the app while it is on screen, by the Android service otherwise. Essential mode has no Videos screen and mutes the first kind.
 
+## Sending
+
+A plugin has the picture, and REM has the connection to the hub. So REM asks for the address, and the plugin sends there by itself.
+
+1. The person opens a plugin's own screen from **Videos** and presses **Send** there.
+2. The plugin asks REM with `video.publish` (plugin API 1.6). REM names the video after the person, adds the active team and sends `mission.video.publish` to the hub.
+3. The hub answers with an RTMP address for this device alone. It holds a key. REM gives it to the plugin once, deletes it, and never logs or shows it.
+4. The plugin sends H.264 to the video server. The hub sees it arrive and tells the team.
+5. At the end the plugin says `video.unpublish`, so the video ends for the team at once.
+
+- The plugin SDK has all of this but the picture: [`VideoBroadcast`](../../packages/android-plugin-sdk/README.md#live-video) asks, sends over RTMP or RTMPS, leaves out old pictures on a slow network and connects again. It uses no library. Phone Camera is the first plugin with it; ATN BinoX and night vision can use the same.
+- The hub lets everyone in a team send, unless its operator revoked that. A hub older than RCH's #441 needs the right `mission.video.publish` first.
+- REM needs no network for this. The plugin does, and says so when it can't reach the video server.
+
 ## Not there yet
 
-- Sending from the phone (Android camera, ATN BinoX, night vision). The hub has `mission.video.publish` for it.
+- Plugins for ATN BinoX and night vision.
+- Sound, and a video that goes on while another app is on screen.
 - iOS and the web build: the calls are native and only Android has them.
