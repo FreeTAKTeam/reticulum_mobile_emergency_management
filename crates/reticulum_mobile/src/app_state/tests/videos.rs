@@ -126,7 +126,7 @@ fn another_hub_s_videos_are_neither_shown_nor_kept() {
 fn a_watch_answer_is_given_once_and_a_late_one_is_lost() {
     let store = video_store("videos-play");
     let ask = |id: &str| store.start_video_request(id, VideoRequestKind::Play, 1_000).expect("ask");
-    let take = |id: &str, now: i64| store.take_video_play_request(id, now).expect("take");
+    let take = |id: &str, now: i64| store.take_video_request(id, VideoRequestKind::Play, now).expect("take");
 
     ask("play-1");
     assert_eq!(take("play-1", 2_000), VideoRequestState::Waiting);

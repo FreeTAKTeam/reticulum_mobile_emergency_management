@@ -69,4 +69,9 @@ export abstract class CapacitorVideosClient extends CapacitorLibraryClient imple
     await this.ready();
     return toVideoPlayRequest(await this.plugin.takeVideoPlay({ requestId }));
   }
+
+  async openVideoPlugin(pluginId: string): Promise<void> {
+    await this.ready();
+    await this.plugin.openVideoPlugin({ pluginId });
+  }
 }

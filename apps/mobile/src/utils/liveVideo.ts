@@ -1,4 +1,4 @@
-import type { LiveVideo, VideoListing, VideoRequest } from "@reticulum/node-client";
+import type { InstalledPluginRecord, LiveVideo, VideoListing, VideoRequest } from "@reticulum/node-client";
 
 export const videoName = (video: Pick<LiveVideo, "name">): string => video.name || "Unnamed video";
 
@@ -46,4 +46,9 @@ export function listNotice(listing: VideoListing, running: boolean): string {
   const problem = listing.request ? requestProblem(listing.request) : "";
   if (problem) return problem;
   return listing.items.length === 0 ? "No live video in your team." : "";
+}
+
+/** The plugins that the operator lets send a video from this phone. */
+export function videoSenders(plugins: InstalledPluginRecord[]): InstalledPluginRecord[] {
+  return plugins.filter((plugin) => plugin.trusted && plugin.enabled && plugin.state !== "Missing" && plugin.grantedCapabilities.videoPublish);
 }

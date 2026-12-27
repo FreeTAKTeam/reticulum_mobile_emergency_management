@@ -94,5 +94,7 @@ export const useVideosStore = defineStore("videos", () => {
     }
   }
 
-  return { listing, loaded, lastError, init, load, askHub, askToWatch };
+  const openSender = async (pluginId: string): Promise<void> => (await nodeStore.videosClient()).openVideoPlugin(pluginId);
+
+  return { listing, loaded, lastError, init, load, askHub, askToWatch, openSender };
 });

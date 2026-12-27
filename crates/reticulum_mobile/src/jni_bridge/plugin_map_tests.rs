@@ -8,6 +8,7 @@ use super::*;
             map_markers_read: true,
             map_markers_write: true,
             map_observer_read: true,
+            video_publish: true,
             ..PluginCapabilityRecord::default()
         }
     }
@@ -239,5 +240,43 @@ use super::*;
                 .expect_err("key")
                 .0,
             "InvalidRequest"
+        );
+    }
+
+    #[test]
+    fn video_needs_its_api_level_grant_and_a_hub() {
+        let node = node_with_plugins("video", &[(PLUGIN_A, 6), (PLUGIN_B, 5)]);
+        let call = |plugin: &str, operation: &str, payload: Value| {
+            handle_plugin_video_operation(&node, plugin, operation, &payload).expect("video operation")
+        };
+        assert!(handle_plugin_video_operation(&node, PLUGIN_A, "map.symbols.list", &json!({})).is_none());
+        let ask = json!({ "device": "camera" });
+        for (plugin, payload, code) in [
+            (PLUGIN_B, ask.clone(), "PermissionDenied"),
+            (PLUGIN_A, json!({}), "InvalidRequest"),
+            // This node was never started, so it has no hub.
+            (PLUGIN_A, ask.clone(), "NoHub"),
+        ] {
+            assert_eq!(call(plugin, "video.publish", payload).expect_err("refused").0, code);
+        }
+        assert_eq!(
+            call(PLUGIN_A, "video.publish.take", json!({ "requestId": "video-publish-x" })),
+            Ok(json!({ "state": "lost" }))
+        );
+        node.grant_plugin_capabilities(PLUGIN_A, PluginCapabilityRecord::default()).expect("withdraw");
+        assert_eq!(call(PLUGIN_A, "video.publish", ask).expect_err("withdrawn").0, "PermissionDenied");
+    }
+
+    #[test]
+    fn a_plugin_reads_an_address_as_one_object() {
+        use crate::app_state::VideoRequestState;
+        let answer = json!({ "streamId": "0011223344556677", "url": "rtmp://host/r3v?k" }).to_string();
+        assert_eq!(
+            plugin_video_state(&VideoRequestState::Answered { answer }),
+            Ok(json!({ "state": "answered", "streamId": "0011223344556677", "url": "rtmp://host/r3v?k" }))
+        );
+        assert_eq!(
+            plugin_video_state(&VideoRequestState::Refused { reason: "unauthorized".into() }),
+            Ok(json!({ "state": "refused", "reason": "unauthorized" }))
         );
     }

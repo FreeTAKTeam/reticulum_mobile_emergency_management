@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { PhVideoCamera as VideoCamera } from "@phosphor-icons/vue";
+import { RouterLink } from "vue-router";
+import { PhBroadcast as Broadcast, PhVideoCamera as VideoCamera } from "@phosphor-icons/vue";
 import type { LiveVideo } from "@reticulum/node-client";
 
 import LiveVideoPlayer from "../components/video/LiveVideoPlayer.vue";
 import { useNodeStore } from "../stores/nodeStore";
 import { useVideosStore } from "../stores/videosStore";
-import { listNotice, videoFacts, videoName } from "../utils/liveVideo";
+import { listNotice, videoFacts, videoName, videoSenders } from "../utils/liveVideo";
 
 /** Often enough for "Not confirmed since" to appear in time. */
 const RELOAD_MS = 60_000;
@@ -18,6 +19,18 @@ const ended = ref("");
 const items = computed(() => videos.listing.items);
 const notice = computed(() => videos.lastError || (videos.loaded ? listNotice(videos.listing, nodeStore.status.running) : ""));
 const asking = computed(() => videos.listing.request?.state === "waiting");
+
+const senders = computed(() => videoSenders(nodeStore.plugins));
+const sendProblem = ref("");
+
+async function openSender(pluginId: string): Promise<void> {
+  sendProblem.value = "";
+  try {
+    await videos.openSender(pluginId);
+  } catch (error: unknown) {
+    sendProblem.value = error instanceof Error ? error.message : String(error);
+  }
+}
 
 function watchVideo(video: LiveVideo): void {
   ended.value = "";
@@ -42,6 +55,7 @@ let timer: number | undefined;
 onMounted(() => {
   videos.init();
   void videos.askHub();
+  void nodeStore.refreshPluginProjection();
   timer = window.setInterval(() => { if (document.visibilityState === "visible") void reload(); }, RELOAD_MS);
 });
 onUnmounted(() => window.clearInterval(timer));
@@ -78,6 +92,33 @@ onUnmounted(() => window.clearInterval(timer));
             @click="watchVideo(video)"
           >
             Watch
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="send-video">
+      <div class="panel-head"><h2 id="send-video">Send a video</h2></div>
+      <p v-if="senders.length === 0" class="copy">
+        A plugin sends the video, for example Phone Camera. Turn one on in
+        <RouterLink :to="{ name: 'settings-plugins' }">Settings &gt; Plugins</RouterLink>.
+      </p>
+      <p v-if="sendProblem" class="copy" role="alert">{{ sendProblem }}</p>
+      <ul v-if="senders.length > 0" class="list" aria-label="Plugins that send video">
+        <li v-for="plugin in senders" :key="plugin.pluginId" class="item">
+          <Broadcast :size="28" aria-hidden="true" />
+          <div class="item-copy">
+            <strong>{{ plugin.displayName }}</strong>
+            <span>{{ plugin.state === "Running" ? "Opens its own screen. Nothing is sent before you press Send there." : "Not running" }}</span>
+          </div>
+          <button
+            type="button"
+            class="pill"
+            :aria-label="`Open ${plugin.displayName}`"
+            :disabled="plugin.state !== 'Running' || !videos.listing.hub"
+            @click="openSender(plugin.pluginId)"
+          >
+            Open
           </button>
         </li>
       </ul>

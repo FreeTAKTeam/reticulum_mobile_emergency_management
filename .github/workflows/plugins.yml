@@ -9,8 +9,8 @@ env:
   CARGO_TERM_COLOR: always
   GOTENNA_RELAY_FIXTURE: ${{ github.workspace }}/rem/output/gotenna-relay.json
   # Generic custody storage; R3AKT classification is pinned by Cargo.toml.
-  # Fabric (formerly LXMF-rs) v0.19.0 (LXMF-rs#812 merge).
-  LXMF_RS_REF: 637763c4a56a61893fe4765a5cafca523549e8a2
+  # Fabric (formerly LXMF-rs) v0.21.0 (LXMF-rs#892 merge).
+  LXMF_RS_REF: 63bb68eb7ce9ceff42873f16c026a32b4b2a8ca6
 
 jobs:
   plugin-system:
@@ -115,10 +115,17 @@ jobs:
             :ble-heart-rate-plugin:assembleDebug \
             :gotenna-plugin:testDebugUnitTest \
             :gotenna-plugin:assembleDebug \
+            :phone-camera-plugin:testDebugUnitTest \
+            :phone-camera-plugin:lintDebug \
+            :phone-camera-plugin:assembleDebug \
+            :phone-camera-plugin:assembleDebugAndroidTest \
             :watch-status-plugin:testDebugUnitTest \
             :watch-status-plugin:assembleDebug \
             :map-fixture-plugin:testDebugUnitTest \
             :map-fixture-plugin:assembleDebug
+      - name: Test the instrumentation result check
+        working-directory: rem
+        run: node --test tools/android/*.test.mjs
       - name: Enable emulator hardware acceleration
         run: sudo chmod 666 /dev/kvm || true
       - name: Exercise plugin discovery and Binder integration
@@ -126,13 +133,17 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb install -r rem/apps/mobile/android/plugin-test-fixture/build/outputs/apk/debug/plugin-test-fixture-debug.apk
             adb install -r rem/plugins/watch-status/android/build/outputs/apk/debug/watch-status-plugin-debug.apk
             adb install -r rem/plugins/map-fixture/android/build/outputs/apk/debug/map-fixture-plugin-debug.apk
+            adb install -r rem/plugins/phone-camera/android/build/outputs/apk/debug/phone-camera-plugin-debug.apk
+            adb install -r rem/plugins/phone-camera/android/build/outputs/apk/androidTest/debug/phone-camera-plugin-debug-androidTest.apk
             bash rem/apps/mobile/android/gradlew -p rem/apps/mobile/android :app:installDebug :app:installDebugAndroidTest
             adb logcat -c
-            adb shell am instrument -w -r -e class network.reticulum.emergency.plugins.PluginBinderIntegrationTest,network.reticulum.emergency.plugins.PluginMapFixtureIntegrationTest network.reticulum.emergency.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d '*:E'; exit 1; }
+            bash rem/tools/android/run-instrumentation.sh -e class network.reticulum.emergency.plugins.PluginBinderIntegrationTest,network.reticulum.emergency.plugins.PluginMapFixtureIntegrationTest network.reticulum.emergency.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d '*:E'; exit 1; }
+            bash rem/tools/android/run-instrumentation.sh org.freetakteam.rem.plugin.phonecamera.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d 'REM.PhoneCamera:V' '*:E'; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: rem-plugin-sdk
@@ -152,6 +163,11 @@ jobs:
         with:
           name: rem-watch-status-plugin
           path: rem/plugins/watch-status/android/build/outputs/apk/debug/watch-status-plugin-debug.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rem-phone-camera-plugin
+          path: rem/plugins/phone-camera/android/build/outputs/apk/debug/phone-camera-plugin-debug.apk
 
       - uses: actions/upload-artifact@v7
         with:

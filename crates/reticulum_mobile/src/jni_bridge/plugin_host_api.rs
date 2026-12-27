@@ -67,6 +67,11 @@ pub extern "system" fn Java_network_reticulum_emergency_ReticulumBridge_handlePl
         input.plugin_id.as_str(),
         input.operation.as_str(),
         &input.payload,
+    )).or_else(|| handle_plugin_video_operation(
+        &node,
+        input.plugin_id.as_str(),
+        input.operation.as_str(),
+        &input.payload,
     ));
     let response = if let Some(map_result) = map_result {
         plugin_map_response_json(input.request_id.as_str(), map_result)

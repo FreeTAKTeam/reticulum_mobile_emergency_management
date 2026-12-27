@@ -318,6 +318,12 @@ public final class ReticulumNodeService extends ReticulumBridgeServiceApi {
         return pluginCoordinator.listSensors();
     }
 
+    public Intent pluginVideoIntent(String pluginId) throws org.json.JSONException {
+        return network.reticulum.emergency.plugins.PluginVideoScreens.intentFor(
+            this, pluginCoordinator.listPlugins(), pluginId
+        );
+    }
+
     public Intent pluginConfigurationIntent(String pluginId) {
         return pluginCoordinator.configurationIntent(pluginId);
     }

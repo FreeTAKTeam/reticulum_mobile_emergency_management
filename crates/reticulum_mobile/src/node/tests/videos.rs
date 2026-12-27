@@ -91,3 +91,50 @@ fn a_radio_is_no_network_for_video() {
     assert!(!network_with(&["rnode", "rnode_ble"]));
     assert!(network_with(&["rnode", "tcp_client"]));
 }
+
+#[test]
+fn a_video_of_this_device_is_named_and_asked_for_once() {
+    use crate::app_state::VideoRequestState;
+    let hub = "ef".repeat(16);
+    let (node, mut rx) = video_test_node("video-publish", HubMode::SemiAutonomous {}, &hub);
+    let mut sent = || {
+        let Command::SendBytes { destination_hex, fields_bytes, .. } = rx.try_recv().expect("send")
+        else {
+            panic!("video request send");
+        };
+        assert_eq!(destination_hex, hub);
+        let command = r3akt_profile_rch::decode_commands(&fields_bytes.expect("fields"))
+            .expect("commands")
+            .remove(0);
+        (command.command_type, command.args)
+    };
+    // Named by the plugin, and cut to what the hub takes without breaking a letter.
+    let request = node
+        .request_video_publish("binox", Some("  Équipe forêt nord-ouest n°7 "))
+        .expect("publish request");
+    assert!(request.starts_with(VIDEO_PUBLISH_PREFIX));
+    assert_eq!(
+        sent(),
+        (
+            "mission.video.publish".to_string(),
+            json!({"name": "Équipe forêt nord-oues", "team_uid": YELLOW_TEAM_UID, "device": "binox"})
+        )
+    );
+    // Without a name of a plugin or a person it is still a valid one.
+    node.request_video_publish("camera", None).expect("publish request");
+    assert_eq!(sent().1["name"], "camera");
+    assert_eq!(node.take_video_publish(&request).expect("state"), VideoRequestState::Waiting);
+    assert_eq!(
+        node.take_video_play(&request).expect("state"),
+        VideoRequestState::Lost,
+        "an address is no answer for a player"
+    );
+
+    node.unpublish_video("0011223344556677").expect("unpublish");
+    assert_eq!(
+        sent(),
+        ("mission.video.unpublish".to_string(), json!({"stream_id": "0011223344556677"}))
+    );
+    assert!(matches!(node.unpublish_video("0011"), Err(NodeError::InvalidConfig {})));
+    assert!(rx.try_recv().is_err());
+}

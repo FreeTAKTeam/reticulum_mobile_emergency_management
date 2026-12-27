@@ -43,6 +43,8 @@ export interface VideosClient {
   requestVideoPlay(streamId: string, offer: string): Promise<string>;
   /** What became of that request. An ended one is given only once. */
   takeVideoPlay(requestId: string): Promise<VideoPlayRequest>;
+  /** Opens the screen of a plugin that sends a video from this phone. */
+  openVideoPlugin(pluginId: string): Promise<void>;
 }
 
 export function isVideosClient(client: unknown): client is VideosClient {

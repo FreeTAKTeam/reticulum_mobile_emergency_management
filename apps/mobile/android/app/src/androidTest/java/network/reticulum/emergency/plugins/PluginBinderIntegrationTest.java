@@ -115,7 +115,7 @@ public final class PluginBinderIntegrationTest {
             }
         }
         assertNotNull("watch status plugin must be installed before instrumentation", watch);
-        assertEquals(1, watch.optInt("apiMinor"));
+        assertEquals(PluginProtocol.MAP_SESSION_API_MINOR, watch.optInt("apiMinor"));
         assertTrue(watch.getJSONObject("declaredCapabilities").optBoolean("operationalRead"));
 
         final CountDownLatch connected = new CountDownLatch(1);
@@ -137,6 +137,14 @@ public final class PluginBinderIntegrationTest {
             assertTrue(connected.await(10, TimeUnit.SECONDS));
             final IRemPluginService service = serviceReference.get();
             assertNotNull(service);
+            // Same negotiation as PluginCoordinator: the plugin ignores a host older than its own API.
+            final JSONObject descriptor = new JSONObject(service.getDescriptorJson());
+            assertEquals(watch.optInt("apiMinor"), descriptor.optInt("apiMinor", -1));
+            final int apiMinor = PluginProtocol.negotiateApiMinor(
+                PluginProtocol.API_MINOR,
+                descriptor.optInt("apiMajor", -1),
+                descriptor.optInt("apiMinor", -1)
+            );
             service.start(new IRemPluginHost.Stub() {
                 @Override public void submitRequest(String requestJson) {
                     try {
@@ -147,7 +155,7 @@ public final class PluginBinderIntegrationTest {
             }, new JSONObject()
                 .put("protocolVersion", 1)
                 .put("apiMajor", 1)
-                .put("apiMinor", 1)
+                .put("apiMinor", apiMinor)
                 .put("sessionId", "watch-instrumentation")
                 .put("hostPackage", context.getPackageName())
                 .toString());

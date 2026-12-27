@@ -15,7 +15,7 @@ REM is built around simple pages for team status, chat, checklists, map position
 
 The current Android source version is `1.10.1`. CI builds against Fabric
 (formerly LXMF-rs) at source revision
-`637763c4a56a61893fe4765a5cafca523549e8a2` (`v0.19.0`).
+`63bb68eb7ce9ceff42873f16c026a32b4b2a8ca6` (`v0.21.0`).
 Automated validation and the two-phone TCP matrix are release gates; the
 remaining physical LoRa and mixed-interface rows are documented preview scope
 in the [manual release matrix](docs/rem-1.2-manual-release-gate.md).

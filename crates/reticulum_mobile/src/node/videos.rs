@@ -3,6 +3,10 @@
 
 pub(crate) const VIDEO_LIST_PREFIX: &str = "video-list-";
 pub(crate) const VIDEO_PLAY_PREFIX: &str = "video-play-";
+pub(crate) const VIDEO_PUBLISH_PREFIX: &str = "video-publish-";
+pub(crate) const VIDEO_UNPUBLISH_PREFIX: &str = "video-unpublish-";
+/// The hub takes names of up to this length.
+const VIDEO_NAME_MAX_BYTES: usize = 24;
 /// The hub's own limit for an offer.
 const VIDEO_OFFER_MAX_BYTES: usize = 128 * 1024;
 /// Gives the connection to the hub time to come up after a start.
@@ -27,6 +31,22 @@ pub(crate) struct VideoListRequest {
     pub(crate) asked_at_ms: i64,
     #[serde(flatten)]
     pub(crate) state: crate::app_state::VideoRequestState,
+}
+
+pub(crate) fn is_video_stream_id(text: &str) -> bool {
+    hex::decode(text).is_ok_and(|bytes| bytes.len() == 8)
+}
+
+/// As much of `text` as the hub takes, without cutting a character.
+fn video_name(text: &str) -> String {
+    let mut name = String::new();
+    for character in text.trim().chars().filter(|character| !character.is_control()) {
+        if name.len() + character.len_utf8() > VIDEO_NAME_MAX_BYTES {
+            break;
+        }
+        name.push(character);
+    }
+    name.trim_end().to_string()
 }
 
 fn is_ip_interface(interface: &crate::InterfaceStatusRecord) -> bool {
@@ -81,8 +101,7 @@ impl Node {
         stream_id: &str,
         offer: &str,
     ) -> Result<String, NodeError> {
-        let known = hex::decode(stream_id).is_ok_and(|bytes| bytes.len() == 8);
-        if !known || offer.trim().is_empty() || offer.len() > VIDEO_OFFER_MAX_BYTES {
+        if !is_video_stream_id(stream_id) || offer.trim().is_empty() || offer.len() > VIDEO_OFFER_MAX_BYTES {
             return Err(NodeError::InvalidConfig {});
         }
         self.ask_hub_for_video(
@@ -97,8 +116,72 @@ impl Node {
         &self,
         request_id: &str,
     ) -> Result<crate::app_state::VideoRequestState, NodeError> {
+        self.take_video_request(request_id, crate::app_state::VideoRequestKind::Play)
+    }
+
+    fn take_video_request(
+        &self,
+        request_id: &str,
+        kind: crate::app_state::VideoRequestKind,
+    ) -> Result<crate::app_state::VideoRequestState, NodeError> {
         let now = crate::numeric::u64_to_i64_saturating(now_ms());
-        self.with_app_state(|app_state, _| app_state.take_video_play_request(request_id, now))
+        self.with_app_state(|app_state, _| app_state.take_video_request(request_id, kind, now))
+    }
+
+    /// Asks the hub where this device may send a video of `device`, a kind that
+    /// the hub knows. `take_video_publish` gives what became of the returned
+    /// request. Without `name` the video is named after the person.
+    pub(crate) fn request_video_publish(
+        &self,
+        device: &str,
+        name: Option<&str>,
+    ) -> Result<String, NodeError> {
+        let (team_uid, own_name) = {
+            let inner = self.inner.lock().map_err(|error| {
+                crate::error_context::contextual_node_error(NodeError::InternalError {}, error)
+            })?;
+            let settings = inner.app_state.get_app_settings()?;
+            let directory = inner.hub_directory_snapshot.lock().map_err(|error| {
+                crate::error_context::contextual_node_error(NodeError::InternalError {}, error)
+            })?;
+            (
+                active_team_uid(directory.as_ref()).to_string(),
+                settings.map(|settings| settings.display_name).unwrap_or_default(),
+            )
+        };
+        let name = name
+            .into_iter()
+            .chain([own_name.as_str(), device])
+            .map(video_name)
+            .find(|name| !name.is_empty())
+            .ok_or(NodeError::InvalidConfig {})?;
+        self.ask_hub_for_video(
+            crate::app_state::VideoRequestKind::Publish,
+            VIDEO_PUBLISH_PREFIX,
+            "mission.video.publish",
+            json!({ "name": name, "team_uid": team_uid, "device": device }),
+        )
+    }
+
+    pub(crate) fn take_video_publish(
+        &self,
+        request_id: &str,
+    ) -> Result<crate::app_state::VideoRequestState, NodeError> {
+        self.take_video_request(request_id, crate::app_state::VideoRequestKind::Publish)
+    }
+
+    /// Ends a video that this device sends. The hub refuses one of another device.
+    pub(crate) fn unpublish_video(&self, stream_id: &str) -> Result<(), NodeError> {
+        if !is_video_stream_id(stream_id) {
+            return Err(NodeError::InvalidConfig {});
+        }
+        self.ask_hub_for_video(
+            crate::app_state::VideoRequestKind::Unpublish,
+            VIDEO_UNPUBLISH_PREFIX,
+            "mission.video.unpublish",
+            json!({ "stream_id": stream_id }),
+        )
+        .map(|_| ())
     }
 
     fn ask_hub_for_video(
