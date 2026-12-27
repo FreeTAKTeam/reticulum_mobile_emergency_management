@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.camera.any" android:required="true" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <queries>
+        <package android:name="${remHostPackage}" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="REM Phone Camera"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <service
+            android:name=".PhoneCameraPluginService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="network.reticulum.emergency.PLUGIN_V1" />
+            </intent-filter>
+            <meta-data android:name="rem.plugin.id" android:value="org.freetakteam.rem.plugin.phone_camera" />
+            <meta-data android:name="rem.plugin.displayName" android:value="Phone Camera" />
+            <meta-data android:name="rem.plugin.version" android:value="${remPluginVersion}" />
+            <meta-data android:name="rem.plugin.apiMajor" android:value="1" />
+            <meta-data android:name="rem.plugin.apiMinor" android:value="6" />
+            <meta-data android:name="rem.plugin.capabilities" android:value="{&quot;videoPublish&quot;:true}" />
+            <meta-data android:name="rem.plugin.messages" android:value="[]" />
+            <meta-data android:name="rem.plugin.videoActivity" android:value="org.freetakteam.rem.plugin.phonecamera.CameraActivity" />
+        </service>
+        <!-- REM opens it from its Videos screen. It sends nothing until the person presses Send. -->
+        <activity
+            android:name=".CameraActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape" />
+    </application>
+</manifest>

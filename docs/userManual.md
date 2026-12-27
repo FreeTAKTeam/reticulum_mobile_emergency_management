@@ -247,6 +247,18 @@ Videos lists what your team streams right now, for example from a drone or night
 - **Not confirmed since** means that REM has not heard from the hub lately. The video may still be live. Tap **Refresh** to ask.
 - **Watch** is off when REM is connected over LoRa only, because the picture needs a network that reaches the video server.
 
+### Send a video from your phone
+
+The **Phone Camera** plugin sends what your phone's camera sees. There is no sound.
+
+1. Open **Settings > Plugins > Phone Camera** and tap **Activate**. Allow it to **Send live video to your team**.
+2. Open **More**, then **Videos**, and tap **Open** next to Phone Camera.
+3. Hold the phone sideways. Choose the quality at the bottom left. A higher quality uses more data.
+4. Tap **Send**. When it says **Live**, your team can watch.
+5. Tap **Stop** when you are done. The video also stops when you leave the screen or lock the phone.
+
+If the connection drops, the plugin tries again for 2 minutes. The video carries your REM name. Your hub's operator sees it and can stop it.
+
 ## Vehicle HUD
 
 ![Vehicle HUD](screenshots/rem-vehicle-hud.png)

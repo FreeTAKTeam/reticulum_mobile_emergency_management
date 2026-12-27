@@ -30,6 +30,10 @@
   margin: 0;
 }
 
+.copy a {
+  color: #8fdbff;
+}
+
 .list {
   display: grid;
   gap: 0.56rem;

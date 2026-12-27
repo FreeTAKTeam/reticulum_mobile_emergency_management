@@ -87,6 +87,7 @@ fn intersect_capabilities(granted: &mut PluginCapabilityRecord, declared: &Plugi
     granted.origin_telemetry_publish &= declared.origin_telemetry_publish;
     granted.sensor_geometry_share &= declared.sensor_geometry_share;
     granted.sensor_video_share &= declared.sensor_video_share;
+    granted.video_publish &= declared.video_publish;
 }
 
 fn validate_sensor_sample(sample: &PluginSensorSampleRequest) -> Result<(), NodeError> {

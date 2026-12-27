@@ -7,6 +7,7 @@ import com.getcapacitor.PluginMethod;
 /**
  * Live videos of the team. The native runtime keeps the list and passes the WebRTC offer and answer
  * through the hub; the picture goes from the video server straight to the player in the WebView.
+ * A video of this phone comes from a plugin with a screen of its own.
  */
 public abstract class ReticulumNodeVideosPluginApi extends ReticulumNodeLibraryPluginApi {
 
@@ -37,5 +38,20 @@ public abstract class ReticulumNodeVideosPluginApi extends ReticulumNodeLibraryP
         payload.put("requestId", call.getString("requestId", ""));
         runStringServiceCall(call, "Failed to read the hub's answer.", "Invalid video response.",
             service -> service.takeVideoPlayJson(payload.toString()));
+    }
+
+    @PluginMethod
+    public void openVideoPlugin(PluginCall call) {
+        final String pluginId = call.getString("pluginId", "");
+        executeBridgeTask(() -> {
+            try {
+                getContext().startActivity(awaitService().pluginVideoIntent(pluginId));
+                call.resolve();
+            } catch (IllegalStateException refused) {
+                call.reject(refused.getMessage(), refused);
+            } catch (Exception error) {
+                call.reject("Failed to open the plugin.", error);
+            }
+        });
     }
 }

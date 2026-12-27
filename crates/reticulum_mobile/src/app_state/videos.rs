@@ -6,7 +6,7 @@
 const VIDEO_KEPT_MS: i64 = 24 * 60 * 60 * 1000;
 /// Longer than a list takes over a radio link.
 const VIDEO_LIST_DEADLINE_MS: i64 = 120_000;
-/// The hub drops a request to watch that is older than 30 seconds.
+/// The hub drops a request to watch or to send that is older than 30 seconds.
 const VIDEO_PLAY_DEADLINE_MS: i64 = 45_000;
 const VIDEO_REQUEST_KEPT_MS: i64 = 10 * 60 * 1000;
 
@@ -30,6 +30,8 @@ pub(crate) struct VideoRecord {
 pub(crate) enum VideoRequestKind {
     List,
     Play,
+    Publish,
+    Unpublish,
 }
 
 impl VideoRequestKind {
@@ -37,15 +39,26 @@ impl VideoRequestKind {
         match self {
             Self::List => "list",
             Self::Play => "play",
+            Self::Publish => "publish",
+            Self::Unpublish => "unpublish",
         }
     }
 
     fn deadline_ms(self) -> i64 {
         match self {
             Self::List => VIDEO_LIST_DEADLINE_MS,
-            Self::Play => VIDEO_PLAY_DEADLINE_MS,
+            Self::Play | Self::Publish | Self::Unpublish => VIDEO_PLAY_DEADLINE_MS,
         }
     }
+}
+
+/// Where this device may send a video. The address holds a key: it is for the
+/// sender only, and never for a log or a screen.
+#[derive(Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct VideoAddress {
+    pub(crate) stream_id: String,
+    pub(crate) url: String,
 }
 
 /// What became of a request to the hub.
@@ -53,7 +66,8 @@ impl VideoRequestKind {
 #[serde(rename_all = "camelCase", tag = "state")]
 pub(crate) enum VideoRequestState {
     Waiting,
-    /// `answer` is the video server's WebRTC answer, empty for a list.
+    /// `answer` is the video server's WebRTC answer, or a `VideoAddress` as
+    /// JSON for a request to send. It is empty for a list.
     Answered { answer: String },
     /// `reason` is the hub's code, such as `not_live`.
     Refused { reason: String },
@@ -239,25 +253,27 @@ impl AppStateStore {
             })
     }
 
-    /// The state of a request to watch. An ended one is removed, because its
-    /// answer serves one connection only. One that is not known is lost.
-    pub(crate) fn take_video_play_request(
+    /// The state of a request to watch or to send. An ended one is removed: a
+    /// WebRTC answer serves one connection only, and an address holds a key.
+    /// One that is not known is lost.
+    pub(crate) fn take_video_request(
         &self,
         command_id: &str,
+        kind: VideoRequestKind,
         now: i64,
     ) -> Result<VideoRequestState, NodeError> {
         let connection = self.connect()?;
         let row: Option<(String, String, i64)> = connection
             .query_row(
                 "SELECT state, detail, asked_at_ms FROM rem_video_requests
-                 WHERE command_id = ?1 AND kind = 'play'",
-                params![command_id],
+                 WHERE command_id = ?1 AND kind = ?2",
+                params![command_id, kind.as_str()],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()
             .map_err(video_store_error)?;
         let state = row.map_or(VideoRequestState::Lost, |(state, detail, asked_at)| {
-            video_request_state(VideoRequestKind::Play, &state, detail, asked_at, now)
+            video_request_state(kind, &state, detail, asked_at, now)
         });
         if state != VideoRequestState::Waiting {
             connection

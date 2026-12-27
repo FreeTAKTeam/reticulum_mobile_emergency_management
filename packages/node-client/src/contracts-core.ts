@@ -99,6 +99,7 @@ export interface PluginCapabilityRecord {
   originTelemetryPublish: boolean;
   sensorGeometryShare: boolean;
   sensorVideoShare: boolean;
+  videoPublish?: boolean;
 
   eventsPublish: boolean;
   sensorsPublish: boolean;

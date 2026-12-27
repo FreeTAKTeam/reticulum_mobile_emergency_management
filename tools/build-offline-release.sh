@@ -23,6 +23,15 @@ lxmf_pin="$(awk '/^  LXMF_RS_REF:/ {print $2; exit}' "$root/.github/workflows/pl
 for file in keystore.properties ble-heart-rate-keystore.properties watch-status-keystore.properties gotenna-keystore.properties; do
     [[ -f "$android/$file" ]] || { echo "Missing Android signing configuration: $file" >&2; exit 1; }
 done
+bundled=(ble-heart-rate watch-status atn-rangefinder gotenna-mesh-beta)
+# Phone Camera joins the release once it has a signing key of its own.
+phone_camera=()
+if [[ -f "$android/phone-camera-keystore.properties" ]]; then
+    phone_camera=(:phone-camera-plugin:testReleaseUnitTest :phone-camera-plugin:assembleRelease)
+    bundled+=(phone-camera)
+else
+    echo 'WARNING: no phone-camera-keystore.properties, so this release has no Phone Camera plugin' >&2
+fi
 apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
 [[ -x "$apksigner" && -x "$aapt" ]] || { echo 'Android build tools 35.0.0 are required' >&2; exit 1; }
@@ -53,10 +62,13 @@ badging="$("$aapt" dump badging "$light")"
 [[ "$badging" == *"package: name='network.reticulum.emergency' versionCode='$REM_VERSION_CODE' versionName='$REM_VERSION'"* ]] || { echo 'Incorrect light APK identity or version' >&2; exit 1; }
 host_fingerprint="$("$apksigner" verify --print-certs "$light" | awk '/Signer #1 certificate SHA-256 digest:/{print tolower($NF)}')"
 [[ "$host_fingerprint" =~ ^[0-9a-f]{64}$ ]] || { echo 'Cannot determine REM signing certificate' >&2; exit 1; }
-(cd "$android" && bash ./gradlew "-PremHostFingerprints=$host_fingerprint" :ble-heart-rate-plugin:assembleRelease :watch-status-plugin:assembleRelease :gotenna-plugin:testReleaseUnitTest :gotenna-plugin:lintRelease :gotenna-plugin:assembleRelease)
+(cd "$android" && bash ./gradlew "-PremHostFingerprints=$host_fingerprint" :ble-heart-rate-plugin:assembleRelease :watch-status-plugin:assembleRelease :gotenna-plugin:testReleaseUnitTest :gotenna-plugin:lintRelease :gotenna-plugin:assembleRelease "${phone_camera[@]}")
 cp "$root/plugins/ble-heart-rate/android/build/outputs/apk/release/ble-heart-rate-plugin-release.apk" "$work/release/ble-heart-rate.apk"
 cp "$root/plugins/watch-status/android/build/outputs/apk/release/watch-status-plugin-release.apk" "$work/release/watch-status.apk"
 cp "$root/plugins/gotenna/android/build/outputs/apk/release/gotenna-plugin-release.apk" "$work/release/gotenna-mesh-beta.apk"
+if (( ${#phone_camera[@]} )); then
+    cp "$root/plugins/phone-camera/android/build/outputs/apk/release/phone-camera-plugin-release.apk" "$work/release/phone-camera.apk"
+fi
 sdk="$root/packages/android-plugin-sdk/build/outputs/aar/rem-plugin-sdk-release.aar"
 export REM_SDK_AAR="$sdk" REM_SDK_SHA256="$(sha256sum "$sdk" | cut -d ' ' -f 1)"
 export REM_SDK_COMMIT="$(git rev-parse HEAD)" REM_HOST_PACKAGE=network.reticulum.emergency REM_HOST_FINGERPRINTS="$host_fingerprint"
@@ -64,7 +76,7 @@ export ATN_ANDROID_ABIS=arm64-v8a,armeabi-v7a,x86_64
 bash "$work/atn/scripts/build-android.sh" --release
 "$ANDROID_HOME/build-tools/35.0.0/zipalign" -P 16 -f 4 "$work/atn/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$work/atn-aligned.apk"
 "$apksigner" sign --ks "$ATN_KEYSTORE" --ks-key-alias "$ATN_KEY_ALIAS" --ks-pass env:ATN_STORE_PASSWORD --key-pass env:ATN_KEY_PASSWORD --out "$work/release/atn-rangefinder.apk" "$work/atn-aligned.apk"
-for plugin in ble-heart-rate watch-status atn-rangefinder gotenna-mesh-beta; do
+for plugin in "${bundled[@]}"; do
     apk="$work/release/$plugin.apk"
     "$apksigner" verify "$apk"
     "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
@@ -73,6 +85,7 @@ for plugin in ble-heart-rate watch-status atn-rangefinder gotenna-mesh-beta; do
         watch-status) package=org.freetakteam.rem.plugin.watchstatus ;;
         atn-rangefinder) package=org.freetak.atn ;;
         gotenna-mesh-beta) package=org.freetakteam.rem.plugin.gotenna ;;
+        phone-camera) package=org.freetakteam.rem.plugin.phonecamera ;;
     esac
     badging="$("$aapt" dump badging "$apk")"
     [[ "$badging" == *"package: name='$package'"* ]] || { echo "Incorrect package: $plugin" >&2; exit 1; }
@@ -91,12 +104,12 @@ badging="$("$aapt" dump badging "$complete")"
 complete_fingerprint="$("$apksigner" verify --print-certs "$complete" | awk '/Signer #1 certificate SHA-256 digest:/{print tolower($NF)}')"
 [[ "$host_fingerprint" == "$complete_fingerprint" ]] || { echo 'REM signing certificates differ' >&2; exit 1; }
 cp "$complete" "$work/release/rem-complete.apk"
-python3 - "$work/release/rem-complete.apk" "$work/release/rem-light.apk" "$work/assets/rem-plugins" <<'PY'
+python3 - "$work/release/rem-complete.apk" "$work/release/rem-light.apk" "$work/assets/rem-plugins" "${#bundled[@]}" <<'PY'
 import pathlib, sys, zipfile
-complete, light, assets = sys.argv[1:]
+complete, light, assets, count = sys.argv[1:]
 expected = {"assets/rem-plugins/" + p.name: p.read_bytes() for p in pathlib.Path(assets).iterdir()}
-if sorted(pathlib.PurePath(name).suffix for name in expected) != [".apk"] * 4 + [".json"]:
-    raise SystemExit("Expected exactly four plugin APKs and their catalogue")
+if sorted(pathlib.PurePath(name).suffix for name in expected) != [".apk"] * int(count) + [".json"]:
+    raise SystemExit(f"Expected exactly {count} plugin APKs and their catalogue")
 for path, bundled in ((complete, True), (light, False)):
     with zipfile.ZipFile(path) as apk:
         names = {name for name in apk.namelist() if name.startswith("assets/rem-plugins/")}

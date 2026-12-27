@@ -27,6 +27,7 @@ export function toPluginCapabilities(value: unknown): PluginCapabilityRecord {
     originTelemetryPublish: Boolean(raw.originTelemetryPublish ?? raw.origin_telemetry_publish),
     sensorGeometryShare: Boolean(raw.sensorGeometryShare ?? raw.sensor_geometry_share),
     sensorVideoShare: Boolean(raw.sensorVideoShare ?? raw.sensor_video_share),
+    videoPublish: Boolean(raw.videoPublish ?? raw.video_publish),
 
     mapObserverRead: Boolean(raw.mapObserverRead ?? raw.map_observer_read),
     mapSelectionRead: Boolean(raw.mapSelectionRead ?? raw.map_selection_read),

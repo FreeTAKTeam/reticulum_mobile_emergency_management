@@ -6,6 +6,7 @@ export const PLUGIN_CAPABILITY_DEFINITIONS: Array<{
   label: string;
 }> = [
   { key: "communicationsRelay", label: "Bridge addressed chat, event codes and positions" },
+  { key: "videoPublish", label: "Send live video to your team" },
   { key: "eventsPublish", label: "Publish events" },
   { key: "sensorGeometryPublish", label: "Update sensor geometry" },
   { key: "originTelemetryPublish", label: "Update independent object positions" },

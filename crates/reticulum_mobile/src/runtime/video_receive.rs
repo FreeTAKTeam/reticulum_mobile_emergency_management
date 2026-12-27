@@ -1,6 +1,8 @@
 // Live videos over LXMF: the hub's announcements in field 13, and its answers
 // to REM's requests in field 10. Only the configured hub is trusted.
 
+/// No address of a video server is longer.
+const VIDEO_URL_MAX_BYTES: usize = 1024;
 /// More would not fit the hub's own limit for a WebRTC answer.
 const VIDEO_ANSWER_MAX_BYTES: usize = 128 * 1024;
 
@@ -68,8 +70,9 @@ fn apply_video_answers(
     let results = r3akt_profile_rch::decode_results(fields_bytes).ok()?;
     let mut answered = None;
     for result in results {
-        let list = result.command_id.starts_with(crate::node::VIDEO_LIST_PREFIX);
-        if (!list && !result.command_id.starts_with(crate::node::VIDEO_PLAY_PREFIX))
+        let id = result.command_id.as_str();
+        let list = id.starts_with(crate::node::VIDEO_LIST_PREFIX);
+        if !is_video_request_id(id)
             || result.status == r3akt_profile_rch::CommandResultStatus::Accepted
         {
             continue;
@@ -90,7 +93,14 @@ fn apply_video_answers(
                 None => refused("invalid_answer"),
             }
         } else {
-            match video_answer(&result.result) {
+            let answer = if id.starts_with(crate::node::VIDEO_PUBLISH_PREFIX) {
+                video_address(&result.result)
+            } else if id.starts_with(crate::node::VIDEO_UNPUBLISH_PREFIX) {
+                Some(String::new())
+            } else {
+                video_answer(&result.result)
+            };
+            match answer {
                 Some(answer) => app_state.finish_video_request(
                     &result.command_id,
                     &crate::app_state::VideoRequestState::Answered { answer },
@@ -139,12 +149,33 @@ fn video_answer(result: &serde_json::Value) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Where this device may send its video, as the JSON of a `VideoAddress`.
+fn video_address(result: &serde_json::Value) -> Option<String> {
+    let text = |key: &str| result.get(key).and_then(serde_json::Value::as_str);
+    let address = crate::app_state::VideoAddress {
+        stream_id: text("stream_id").filter(|id| crate::node::is_video_stream_id(id))?.to_string(),
+        url: text("url")
+            .filter(|url| url.starts_with("rtmp://") || url.starts_with("rtmps://"))
+            .filter(|url| url.len() <= VIDEO_URL_MAX_BYTES)?
+            .to_string(),
+    };
+    serde_json::to_string(&address).ok()
+}
+
+fn is_video_request_id(id: &str) -> bool {
+    [
+        crate::node::VIDEO_LIST_PREFIX,
+        crate::node::VIDEO_PLAY_PREFIX,
+        crate::node::VIDEO_PUBLISH_PREFIX,
+        crate::node::VIDEO_UNPUBLISH_PREFIX,
+    ]
+    .iter()
+    .any(|prefix| id.starts_with(prefix))
+}
+
 /// A request that could not be sent must not wait for an answer.
 fn fail_unsent_video_request(state: &NodeRuntimeState, bus: &EventBus, command_id: Option<&str>) {
-    let Some(command_id) = command_id.filter(|id| {
-        id.starts_with(crate::node::VIDEO_LIST_PREFIX)
-            || id.starts_with(crate::node::VIDEO_PLAY_PREFIX)
-    }) else {
+    let Some(command_id) = command_id.filter(|id| is_video_request_id(id)) else {
         return;
     };
     match state

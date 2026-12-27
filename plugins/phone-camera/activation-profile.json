@@ -1,0 +1,12 @@
+{
+  "summary": "Sends this phone's camera as a live video to your team, through the hub's video server.",
+  "access": [
+    {
+      "capability": "videoPublish",
+      "label": "Send live video to your team",
+      "description": "Asks your hub for a video address and sends the camera there. It sends only while its screen is open and after you press Send. There is no sound."
+    }
+  ],
+  "consents": [],
+  "defaults": {}
+}

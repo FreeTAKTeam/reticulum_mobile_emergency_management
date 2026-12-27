@@ -6,12 +6,14 @@ import org.json.JSONObject;
 public final class PluginProtocol {
     public static final int API_MAJOR = 1;
     /** Newest API minor this SDK and the REM host understand. */
-    public static final int API_MINOR = 5;
+    public static final int API_MINOR = 6;
     /** First API minor with the map marker, symbol and observer operations. */
     public static final int MAP_API_MINOR = 2;
     /** First API minor with operator-selected map sessions and their events. */
     public static final int MAP_SESSION_API_MINOR = 3;
     public static final int SENSOR_GEOMETRY_API_MINOR = 4;
+    /** First API minor with an address of the hub for a live video. */
+    public static final int VIDEO_API_MINOR = 6;
     public static final String MAP_SENSORS_UPSERT = "map.sensors.upsert";
     public static final String MAP_SENSORS_REMOVE = "map.sensors.remove";
     public static final String MAP_SENSOR_MANIFEST_UPSERT = "map.sensors.manifest.upsert";

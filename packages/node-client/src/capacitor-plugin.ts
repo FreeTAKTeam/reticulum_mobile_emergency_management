@@ -90,6 +90,7 @@ export interface ReticulumNodePlugin {
   refreshVideos(): Promise<unknown>;
   requestVideoPlay(options: { streamId: string; offer: string }): Promise<{ requestId?: unknown }>;
   takeVideoPlay(options: { requestId: string }): Promise<Record<string, unknown>>;
+  openVideoPlugin(options: { pluginId: string }): Promise<void>;
   listPluginMapSessions(): Promise<{ items?: unknown }>;
   startPluginMapSession(options: {
     pluginId: string;
