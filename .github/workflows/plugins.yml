@@ -115,6 +115,10 @@ jobs:
             :ble-heart-rate-plugin:assembleDebug \
             :gotenna-plugin:testDebugUnitTest \
             :gotenna-plugin:assembleDebug \
+            :phone-camera-plugin:testDebugUnitTest \
+            :phone-camera-plugin:lintDebug \
+            :phone-camera-plugin:assembleDebug \
+            :phone-camera-plugin:assembleDebugAndroidTest \
             :watch-status-plugin:testDebugUnitTest \
             :watch-status-plugin:assembleDebug \
             :map-fixture-plugin:testDebugUnitTest \
@@ -129,13 +133,17 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb install -r rem/apps/mobile/android/plugin-test-fixture/build/outputs/apk/debug/plugin-test-fixture-debug.apk
             adb install -r rem/plugins/watch-status/android/build/outputs/apk/debug/watch-status-plugin-debug.apk
             adb install -r rem/plugins/map-fixture/android/build/outputs/apk/debug/map-fixture-plugin-debug.apk
+            adb install -r rem/plugins/phone-camera/android/build/outputs/apk/debug/phone-camera-plugin-debug.apk
+            adb install -r rem/plugins/phone-camera/android/build/outputs/apk/androidTest/debug/phone-camera-plugin-debug-androidTest.apk
             bash rem/apps/mobile/android/gradlew -p rem/apps/mobile/android :app:installDebug :app:installDebugAndroidTest
             adb logcat -c
             bash rem/tools/android/run-instrumentation.sh -e class network.reticulum.emergency.plugins.PluginBinderIntegrationTest,network.reticulum.emergency.plugins.PluginMapFixtureIntegrationTest network.reticulum.emergency.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d '*:E'; exit 1; }
+            bash rem/tools/android/run-instrumentation.sh org.freetakteam.rem.plugin.phonecamera.test/androidx.test.runner.AndroidJUnitRunner || { adb logcat -d 'REM.PhoneCamera:V' '*:E'; exit 1; }
       - uses: actions/upload-artifact@v7
         with:
           name: rem-plugin-sdk
@@ -155,6 +163,11 @@ jobs:
         with:
           name: rem-watch-status-plugin
           path: rem/plugins/watch-status/android/build/outputs/apk/debug/watch-status-plugin-debug.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rem-phone-camera-plugin
+          path: rem/plugins/phone-camera/android/build/outputs/apk/debug/phone-camera-plugin-debug.apk
 
       - uses: actions/upload-artifact@v7
         with:
