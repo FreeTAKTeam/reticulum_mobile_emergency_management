@@ -16,7 +16,7 @@ impl AppStateStore {
     }
 
     fn connect(&self) -> Result<Connection, NodeError> {
-        let connection = Connection::open(&self.db_path).map_err(|error| {
+        let mut connection = Connection::open(&self.db_path).map_err(|error| {
             crate::error_context::contextual_node_error(NodeError::IoError {}, error)
         })?;
         connection
@@ -24,6 +24,8 @@ impl AppStateStore {
             .map_err(|error| {
                 crate::error_context::contextual_node_error(NodeError::IoError {}, error)
             })?;
+        // A transaction that reads before it writes fails at once, without waiting, if another writer is active.
+        connection.set_transaction_behavior(rusqlite::TransactionBehavior::Immediate);
         Ok(connection)
     }
 
