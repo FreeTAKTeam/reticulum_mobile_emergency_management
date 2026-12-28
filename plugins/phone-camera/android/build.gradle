@@ -20,8 +20,8 @@ android {
         minSdk rootProject.ext.minSdkVersion
         targetSdk rootProject.ext.targetSdkVersion
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '1.0.0'
         manifestPlaceholders = [remHostPackage: hostPackage, remPluginVersion: versionName]
         buildConfigField 'String', 'REM_HOST_PACKAGE', '"' + hostPackage + '"'
         buildConfigField 'String', 'REM_HOST_FINGERPRINTS', '"' + hostFingerprints + '"'
