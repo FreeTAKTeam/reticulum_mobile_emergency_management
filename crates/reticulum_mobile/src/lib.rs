@@ -34,6 +34,8 @@ mod logger;
 #[deny(unsafe_code)]
 mod lxmf_fields;
 #[deny(unsafe_code)]
+mod mecp_events;
+#[deny(unsafe_code)]
 mod messaging_compat;
 #[deny(unsafe_code)]
 mod mission_commands;

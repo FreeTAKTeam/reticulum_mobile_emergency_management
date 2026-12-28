@@ -201,6 +201,7 @@ export interface ReticulumNodePlugin {
   getEamReadinessSummary(): Promise<Record<string, unknown>>;
   getEvents(): Promise<{ items: Record<string, unknown>[] }>;
   getCommunityStatuses(): Promise<{ items: Record<string, unknown>[] }>;
+  encodeMecp(options: { severity: number; code: string; details: string }): Promise<{ content: string }>;
   upsertEvent(options: { event: Record<string, unknown> }): Promise<void>;
   deleteEvent(options: { uid: string; deletedAtMs?: number }): Promise<void>;
   getTelemetryPositions(): Promise<{ items: Record<string, unknown>[]; publication?: unknown }>;

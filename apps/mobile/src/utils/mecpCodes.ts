@@ -1,12 +1,28 @@
-import type {
-  MecpCategoryCode,
-  MecpCategoryOption,
-  MecpEventCode,
-  MecpSeverity,
-  MecpSeverityOption,
-} from "./mecpTypes";
+import type { MecpSeverity } from "@reticulum/node-client";
 
-// The MECP v1.5.0 codebook (languages/en.json), plus REM's own B04.
+export type { MecpSeverity };
+export type MecpCategoryCode = "M" | "T" | "W" | "S" | "P" | "C" | "R" | "D" | "L" | "X" | "H" | "B";
+
+export interface MecpSeverityOption {
+  value: MecpSeverity;
+  label: string;
+  meaning: string;
+  status: "Red" | "Yellow" | "Green" | "Unknown";
+}
+
+export interface MecpCategoryOption {
+  code: MecpCategoryCode;
+  label: string;
+  icon: "medical" | "terrain" | "weather" | "supplies" | "position" | "coordination" | "response" | "drill" | "leisure" | "threat" | "resources" | "beacon";
+}
+
+export interface MecpEventCode {
+  code: string;
+  label: string;
+}
+
+// The choices in the event form and filters. Rust reads and writes the messages; a test in
+// crates/reticulum_mobile/src/mecp_events.rs checks this list against the shared MECP codebook.
 
 export const MECP_SEVERITIES: MecpSeverityOption[] = [
   { value: 0, label: "Mayday", meaning: "Critical", status: "Red" },
@@ -112,6 +128,9 @@ export const MECP_EVENT_CODES: Record<MecpCategoryCode, MecpEventCode[]> = {
     { code: "C06", label: "What is status" },
     { code: "C07", label: "Can you reach" },
     { code: "C08", label: "Rendezvous at" },
+    { code: "C09", label: "Send police" },
+    { code: "C10", label: "Send firefighters" },
+    { code: "C11", label: "Send ambulance" },
   ],
   R: [
     { code: "R01", label: "Acknowledged" },
@@ -121,12 +140,15 @@ export const MECP_EVENT_CODES: Record<MecpCategoryCode, MecpEventCode[]> = {
     { code: "R05", label: "Redirecting to" },
     { code: "R06", label: "Stand by" },
     { code: "R07", label: "Situation resolved / all clear" },
+    { code: "R08", label: "Police coming" },
+    { code: "R09", label: "Firefighters coming" },
+    { code: "R10", label: "Ambulance coming" },
   ],
   D: [
     { code: "D01", label: "This is a drill" },
     { code: "D02", label: "This is a test" },
     { code: "D03", label: "End of drill" },
-    { code: "D04", label: "Ignore previous - sent in error" },
+    { code: "D04", label: "Ignore previous, sent in error" },
     { code: "D05", label: "End of test" },
   ],
   L: [
@@ -153,12 +175,12 @@ export const MECP_EVENT_CODES: Record<MecpCategoryCode, MecpEventCode[]> = {
   ],
   X: [
     { code: "X01", label: "Dangerous person / threat nearby" },
-    { code: "X02", label: "Area unsafe - avoid" },
+    { code: "X02", label: "Area unsafe, avoid" },
     { code: "X03", label: "Gunfire / explosions heard" },
     { code: "X04", label: "Civil unrest / crowd danger" },
     { code: "X05", label: "Theft / looting reported" },
     { code: "X06", label: "Authorities / emergency services present" },
-    { code: "X07", label: "Checkpoint / road closure" },
+    { code: "X07", label: "Checkpoint / road closure (authority)" },
   ],
   H: [
     { code: "H01", label: "Have water available" },
@@ -171,33 +193,17 @@ export const MECP_EVENT_CODES: Record<MecpCategoryCode, MecpEventCode[]> = {
     { code: "H08", label: "Have transport / vehicle" },
   ],
   B: [
-    { code: "B01", label: "Automated distress beacon active" },
-    { code: "B02", label: "Beacon acknowledged" },
-    { code: "B03", label: "Cancel beacon - I am OK" },
+    { code: "B01", label: "Automated distress beacon active, sender may be unresponsive" },
+    { code: "B02", label: "Beacon acknowledged, reduce transmission rate" },
+    { code: "B03", label: "Cancel beacon, I am OK" },
     { code: "B04", label: "Household / community status" },
   ],
 };
 
-export function isMecpCategoryCode(value: string): value is MecpCategoryCode {
-  return MECP_CATEGORIES.some((category) => category.code === value);
+export function mecpSeverityOption(value: MecpSeverity): MecpSeverityOption {
+  return MECP_SEVERITIES[value];
 }
 
-export function mecpSeverityLabel(value: MecpSeverity | null): string {
-  return MECP_SEVERITIES.find((severity) => severity.value === value)?.label ?? "Unknown";
-}
-
-export function mecpCategoryLabel(value: MecpCategoryCode | null): string {
+export function mecpCategoryLabel(value: string | null): string {
   return MECP_CATEGORIES.find((category) => category.code === value)?.label ?? "MECP";
-}
-
-export function findMecpEventCode(code: string): MecpEventCode | undefined {
-  const category = code.charAt(0);
-  return isMecpCategoryCode(category)
-    ? MECP_EVENT_CODES[category].find((event) => event.code === code)
-    : undefined;
-}
-
-export function mecpEventLabel(code: string): string {
-  const match = findMecpEventCode(code);
-  return match ? `${match.code} ${match.label}` : code;
 }

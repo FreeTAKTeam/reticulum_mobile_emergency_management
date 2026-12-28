@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, type Page } from "@playwright/test";
 
 import { DEFAULT_TCP_COMMUNITY_ENDPOINT } from "../../apps/mobile/src/utils/tcpCommunityServers";
@@ -175,9 +177,36 @@ export const defaultSettings: SettingsSeed = {
   },
 };
 
+/** What Rust decodes from each text; a Rust test checks this file. */
+const decodedByRust = JSON.parse(
+  readFileSync("packages/node-client/src/fixtures/mecp-events.json", "utf8"),
+) as Record<string, unknown>;
+
+/** Adds what the native runtime would send with the event: browsers have no decoder. */
+function withDecodedMecp(event: EventSeed): EventSeed & { mecp?: unknown } {
+  const content = event.args?.content ?? event.content ?? event.summary ?? "";
+  const mecp = decodedByRust[content];
+  if (!mecp && content.startsWith("MECP/")) throw new Error(`Add ${content} to mecp-events.json`);
+  return mecp ? { ...event, mecp } : event;
+}
+
+/** Stands in for the runtime's encoder, which browsers do not have. Its text is not MECP on purpose. */
+export async function stubNativeMecpEncoder(page: Page): Promise<void> {
+  await page.route("**/in-memory-projection-client.ts*", async (route) => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const body = source.replace(
+      'throw new Error("MECP events need the Android app.")',
+      "return `runtime text for ${_draft.code} ${_draft.details}`",
+    );
+    if (body === source) throw new Error("The browser client's encodeMecp has changed; update this stub.");
+    await route.fulfill({ response, body });
+  });
+}
+
 export async function seedAppStorage(page: Page, seed: StorageSeed = {}): Promise<void> {
   const operationalSeed = [
-    [STORAGE_KEYS.messages, seed.messages], [STORAGE_KEYS.events, seed.events],
+    [STORAGE_KEYS.messages, seed.messages], [STORAGE_KEYS.events, seed.events?.map(withDecodedMecp)],
     [STORAGE_KEYS.telemetry, seed.telemetry], [STORAGE_KEYS.inbox, seed.inboxMessages],
     [STORAGE_KEYS.notificationActivity, seed.notificationActivities], [STORAGE_KEYS.savedPeers, seed.savedPeers],
   ].filter(([, value]) => value !== undefined).map(([key, value]) => [key, JSON.stringify(value)]);

@@ -147,6 +147,17 @@ public class ReticulumNodePlugin extends ReticulumNodeBundledPluginApi {
     }
 
     @PluginMethod
+    public void encodeMecp(PluginCall call) {
+        final String payload = call.getData().toString();
+        runStringServiceCall(
+            call,
+            "Failed to build the MECP event.",
+            "Native MECP event JSON parse failed.",
+            service -> service.encodeMecpJson(payload)
+        );
+    }
+
+    @PluginMethod
     public void upsertEvent(PluginCall call) {
         final JSObject payload = call.getObject("event", new JSObject());
         runIntServiceCall(

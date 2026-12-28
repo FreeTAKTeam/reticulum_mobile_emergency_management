@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, reactive, ref, watch } from "vue";
 
-import { MECP_CATEGORIES, type MecpCategoryCode } from "../../utils/mecp";
+import { MECP_CATEGORIES, type MecpCategoryCode } from "../../utils/mecpCodes";
 import { mecpIconBody } from "../../utils/mecpCategoryIcons";
 
 const props = defineProps<{

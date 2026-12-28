@@ -18,6 +18,7 @@ include!("jni_bridge/community_power_onboarding_api.rs");
 include!("jni_bridge/household_situation_api.rs");
 include!("jni_bridge/checklist_api.rs");
 include!("jni_bridge/mission_plugin_api.rs");
+include!("jni_bridge/mecp_api.rs");
 include!("jni_bridge/hil_api.rs");
 include!("jni_bridge/sos_telemetry_api.rs");
 include!("jni_bridge/plugin_map_api.rs");

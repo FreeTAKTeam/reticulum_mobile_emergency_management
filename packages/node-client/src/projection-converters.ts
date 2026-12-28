@@ -1,4 +1,4 @@
-import type { CommunityStatusProjectionRecord, EamProjectionRecord, EamReadinessMessageRecord, EamReadinessStatusMetricRecord, EamReadinessSummaryRecord, EamSourceRecord, EamTeamSummaryRecord, EventProjectionRecord, HouseholdStatus, LegacyImportPayload, SavedPeerRecord, TelemetryPositionRecord } from "./contracts";
+import type { CommunityStatusProjectionRecord, DecodedMecpEvent, EamProjectionRecord, EamReadinessMessageRecord, EamReadinessStatusMetricRecord, EamReadinessSummaryRecord, EamSourceRecord, EamTeamSummaryRecord, EventProjectionRecord, HouseholdStatus, LegacyImportPayload, SavedPeerRecord, TelemetryPositionRecord } from "./contracts";
 import { toOptionalNumber } from "./converters";
 import { hasValue, normalizeHex, pluginRecord, toOptionalHex } from "./runtime-converters";
 
@@ -299,6 +299,7 @@ export function toEventProjectionRecord(raw: Record<string, unknown>): EventProj
     topics: Array.isArray(raw.topics) ? raw.topics.map((entry) => String(entry)) : [],
     deleted_at: toOptionalNumber(raw.deleted_at ?? raw.deletedAt),
     updatedAt: Number(raw.updatedAt ?? raw.updated_at ?? Date.now()),
+    ...(raw.mecp ? { mecp: raw.mecp as DecodedMecpEvent } : {}),
   };
 }
 

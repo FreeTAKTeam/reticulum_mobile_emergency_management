@@ -19,10 +19,9 @@ import {
   MECP_CATEGORIES,
   MECP_EVENT_CODES,
   MECP_SEVERITIES,
-  encodeMecpMessage,
   type MecpCategoryCode,
   type MecpSeverity,
-} from "../utils/mecp";
+} from "../utils/mecpCodes";
 
 const eventsStore = useEventsStore();
 const communityBySource = computed(() => new Map(
@@ -85,13 +84,25 @@ const selectedEvent = computed(() =>
   selectedEventOptions.value.find((event) => event.code === createForm.eventCode)
     ?? selectedEventOptions.value[0],
 );
-const mecpPreview = computed(() =>
-  encodeMecpMessage({
-    severity: createForm.severity,
-    codes: [selectedEvent.value.code],
-    details: createForm.details,
-  }),
-);
+const mecpDraft = computed(() => ({
+  severity: createForm.severity,
+  code: selectedEvent.value.code,
+  details: createForm.details,
+}));
+const mecpPreview = shallowRef("");
+const mecpProblem = shallowRef("");
+watch([mecpDraft, isCreateFormVisible], async ([draft, visible], _previous, onCleanup) => {
+  if (!visible) return;
+  let stale = false;
+  onCleanup(() => { stale = true; });
+  const [text, problem] = await eventsStore.encodeMecp(draft).then(
+    (encoded) => [encoded, ""],
+    (error: unknown) => ["", error instanceof Error ? error.message : String(error)],
+  );
+  if (stale) return;
+  mecpPreview.value = text;
+  mecpProblem.value = problem;
+});
 const categoryFilters = computed<Array<{ value: EventCategoryFilter; label: string }>>(() => [
   { value: "All", label: "All categories" },
   ...MECP_CATEGORIES.map((category) => ({ value: category.code, label: category.label })),
@@ -198,11 +209,10 @@ async function createEvent(): Promise<void> {
   }
   isCreatingEvent.value = true;
   try {
-    nodeStore.logUi("Info", `[events] creating MECP event body="${mecpPreview.value}".`);
-    await eventsStore.upsertLocal({
-      type: createForm.category,
-      summary: mecpPreview.value,
-    });
+    const type = createForm.category;
+    const summary = await eventsStore.encodeMecp(mecpDraft.value);
+    nodeStore.logUi("Info", `[events] creating MECP event body="${summary}".`);
+    await eventsStore.upsertLocal({ type, summary });
     resetCreateForm();
     isCreateFormVisible.value = false;
   } catch (error: unknown) {
@@ -384,7 +394,7 @@ async function deleteEvent(uid: string): Promise<void> {
 
         <div class="mecp-preview" aria-label="MECP body preview">
           <span>Body</span>
-          <strong>{{ mecpPreview }}</strong>
+          <strong role="status">{{ mecpProblem || mecpPreview }}</strong>
         </div>
       </section>
 
@@ -450,9 +460,9 @@ async function deleteEvent(uid: string): Promise<void> {
           <div v-if="event.mecp.extras.length > 0" class="mecp-extra-list" aria-label="Decoded MECP details">
             <span v-for="extra in event.mecp.extras" :key="extra">{{ extra }}</span>
           </div>
-          <template v-if="!isHouseholdWireText(event.mecp.raw)">
+          <template v-if="!isHouseholdWireText(event.summary)">
             <p v-if="event.mecp.details" class="mecp-details">{{ event.mecp.details }}</p>
-            <p class="mecp-raw">{{ event.mecp.raw }}</p>
+            <p class="mecp-raw">{{ event.summary }}</p>
           </template>
           <p v-if="event.mecp.warnings.length > 0" class="mecp-warning">
             {{ event.mecp.warnings.join(" ") }}

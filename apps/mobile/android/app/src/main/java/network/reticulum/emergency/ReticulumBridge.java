@@ -76,6 +76,7 @@ public final class ReticulumBridge {
     public static native String getEamReadinessSummaryJson();
     public static native String getEventsJson();
     public static native String getCommunityStatusesJson();
+    public static native String encodeMecpJson(String payloadJson);
     public static native int upsertEventJson(String payloadJson);
     public static native int upsertEventToDestinationJson(String payloadJson, String destinationHex);
     public static native int deleteEventJson(String payloadJson);
