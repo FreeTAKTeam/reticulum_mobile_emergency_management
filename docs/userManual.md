@@ -253,8 +253,8 @@ The **Phone Camera** plugin sends what your phone's camera sees. There is no sou
 
 1. Open **Settings > Plugins > Phone Camera** and tap **Activate**. Allow it to **Send live video to your team**.
 2. Open **More**, then **Library**, then the **Videos** tab, and tap **Open** next to Phone Camera.
-3. Hold the phone sideways. Choose the quality at the bottom left. A higher quality uses more data.
-4. Tap **Send**. When it says **Live**, your team can watch.
+3. Hold the phone sideways. Choose the quality at the bottom. A higher quality uses more data.
+4. Tap **Send**. When it says **Live**, the team in the bubble can watch.
 5. Tap **Stop** when you are done. The video also stops when you leave the screen or lock the phone.
 
 If the connection drops, the plugin tries again for 2 minutes. The video carries your REM name. Your hub's operator sees it and can stop it.

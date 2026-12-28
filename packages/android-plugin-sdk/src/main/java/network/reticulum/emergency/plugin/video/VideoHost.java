@@ -23,10 +23,23 @@ public final class VideoHost {
     static final class Address {
         final String streamId;
         final String url;
+        final Team team;
 
-        Address(String streamId, String url) {
+        Address(String streamId, String url, Team team) {
             this.streamId = streamId;
             this.url = url;
+            this.team = team;
+        }
+    }
+
+    /** The team that can watch, named as the person sees it in REM. {@code color} is for example DARK_BLUE. */
+    public static final class Team {
+        public final String name;
+        public final String color;
+
+        Team(String name, String color) {
+            this.name = name;
+            this.color = color;
         }
     }
 
@@ -113,7 +126,9 @@ public final class VideoHost {
     Address requestAddress(String device, String name) throws IOException, InterruptedException {
         try {
             final JSONObject ask = new JSONObject().put("device", device).putOpt("name", name);
-            final String requestId = request("video.publish", ask).getString("requestId");
+            final JSONObject asked = request("video.publish", ask);
+            final String requestId = asked.getString("requestId");
+            final JSONObject team = asked.getJSONObject("team");
             for (int look = 0; look < MAX_LOOKS; look++) {
                 final JSONObject state = request(
                     "video.publish.take", new JSONObject().put("requestId", requestId)
@@ -123,7 +138,8 @@ public final class VideoHost {
                         Thread.sleep(betweenLooksMs);
                         break;
                     case "answered":
-                        return new Address(state.getString("streamId"), state.getString("url"));
+                        return new Address(state.getString("streamId"), state.getString("url"),
+                            new Team(team.getString("name"), team.getString("color")));
                     case "refused":
                         throw new Refused(state.optString("reason", VideoReason.HOST_ERROR));
                     case "unsent":

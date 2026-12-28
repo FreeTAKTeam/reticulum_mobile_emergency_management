@@ -38,8 +38,14 @@ fn handle_plugin_video_operation(
             "video.publish" => {
                 let input: PluginVideoPublishInput = serde_json::from_value(payload.clone())
                     .map_err(|error| plugin_map_invalid(error.to_string()))?;
-                node.request_video_publish(&input.device, input.name.as_deref())
-                    .map(|request_id| json!({ "requestId": request_id }))
+                node.request_video_publish(&input.device, input.name.as_deref()).map(
+                    |(request_id, team)| {
+                        json!({
+                            "requestId": request_id,
+                            "team": { "name": team.team_name, "color": team.color },
+                        })
+                    },
+                )
             }
             "video.publish.take" => {
                 let state = node

@@ -60,7 +60,8 @@ public final class VideoBroadcastTest {
         final JSONObject answered = hubAnswer;
         return response.put("ok", true).put("result", "video.publish.take".equals(request.get("operation"))
             ? answered == null ? new JSONObject().put("state", "waiting") : answered
-            : new JSONObject().put("requestId", "video-publish-1"));
+            : new JSONObject().put("requestId", "video-publish-1")
+                .put("team", new JSONObject().put("name", "Boats").put("color", "BLUE")));
     }
 
     private JSONObject address() throws JSONException {
@@ -87,10 +88,13 @@ public final class VideoBroadcastTest {
         final JSONObject ask = askedNext("video.publish");
         assertEquals("camera", ask.get("device"));
         assertEquals("REM names it", false, ask.has("name"));
+        assertNull(video.team());
         hubAnswer = address();
         expect(VideoBroadcast.State.CONNECTING, "keyframe");
         video.submit(new byte[] {0, 0, 1, 0x67, 0x42, 0, 0x1e, 0, 0, 1, 0x68, 1, 0, 0, 1, 0x65, 1, 2, 3}, 0);
         expect(VideoBroadcast.State.LIVE);
+        assertEquals("Boats", video.team().name);
+        assertEquals("BLUE", video.team().color);
         server.nextVideo();
         video.stop();
         assertEquals("01", askedNext("video.unpublish").get("streamId"));

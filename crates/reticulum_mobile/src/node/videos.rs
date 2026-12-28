@@ -49,6 +49,29 @@ fn video_name(text: &str) -> String {
     name.trim_end().to_string()
 }
 
+/// The team that a video goes to. Named as in REM's own team list: the
+/// person's alias, else the hub's name, else the color.
+fn video_team(
+    directory: Option<&HubDirectorySnapshot>,
+    aliases: &[crate::types::TeamAliasRecord],
+) -> crate::types::HubTeamRecord {
+    let uid = active_team_uid(directory);
+    let color = canonical_team_color_for_uid(uid).unwrap_or("YELLOW");
+    let alias = aliases.iter().find(|alias| alias.team_uid == uid).map(|alias| alias.alias.clone());
+    let named = directory
+        .and_then(|directory| directory.teams.iter().find(|team| team.uid == uid))
+        .map(|team| team.team_name.clone());
+    crate::types::HubTeamRecord {
+        uid: uid.to_string(),
+        color: color.to_string(),
+        team_name: alias
+            .into_iter()
+            .chain(named.filter(|name| name != color))
+            .find(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| color.replace('_', " ")),
+    }
+}
+
 fn is_ip_interface(interface: &crate::InterfaceStatusRecord) -> bool {
     !interface.kind.starts_with("rnode")
 }
@@ -130,13 +153,14 @@ impl Node {
 
     /// Asks the hub where this device may send a video of `device`, a kind that
     /// the hub knows. `take_video_publish` gives what became of the returned
-    /// request. Without `name` the video is named after the person.
+    /// request. Without `name` the video is named after the person. Also gives
+    /// the team that can watch it.
     pub(crate) fn request_video_publish(
         &self,
         device: &str,
         name: Option<&str>,
-    ) -> Result<String, NodeError> {
-        let (team_uid, own_name) = {
+    ) -> Result<(String, crate::types::HubTeamRecord), NodeError> {
+        let (team, own_name) = {
             let inner = self.inner.lock().map_err(|error| {
                 crate::error_context::contextual_node_error(NodeError::InternalError {}, error)
             })?;
@@ -144,8 +168,9 @@ impl Node {
             let directory = inner.hub_directory_snapshot.lock().map_err(|error| {
                 crate::error_context::contextual_node_error(NodeError::InternalError {}, error)
             })?;
+            let aliases = settings.as_ref().map_or(&[][..], |settings| &settings.teams.aliases);
             (
-                active_team_uid(directory.as_ref()).to_string(),
+                video_team(directory.as_ref(), aliases),
                 settings.map(|settings| settings.display_name).unwrap_or_default(),
             )
         };
@@ -155,12 +180,13 @@ impl Node {
             .map(video_name)
             .find(|name| !name.is_empty())
             .ok_or(NodeError::InvalidConfig {})?;
-        self.ask_hub_for_video(
+        let request_id = self.ask_hub_for_video(
             crate::app_state::VideoRequestKind::Publish,
             VIDEO_PUBLISH_PREFIX,
             "mission.video.publish",
-            json!({ "name": name, "team_uid": team_uid, "device": device }),
-        )
+            json!({ "name": name, "team_uid": team.uid, "device": device }),
+        )?;
+        Ok((request_id, team))
     }
 
     pub(crate) fn take_video_publish(

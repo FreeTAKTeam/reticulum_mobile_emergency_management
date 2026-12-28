@@ -438,12 +438,14 @@ whole path.
 
 | Operation | Payload | Result |
 |---|---|---|
-| `video.publish` | `{device, name?}` | `{requestId}` |
+| `video.publish` | `{device, name?}` | `{requestId, team: {name, color}}` |
 | `video.publish.take` | `{requestId}` | `{state}`, with `streamId` and `url` when `answered`, or `reason` when `refused` |
 | `video.unpublish` | `{streamId}` | `{requested: true}` |
 
 - `device` is `camera`, `binox`, `nightVision` or `drone`. Without `name` the video carries the name
   of the person who uses REM. REM cuts a name to the 24 bytes that the hub takes.
+- `team` is the active team, which can watch. `name` is what the person calls it in REM. `color` is
+  its color, such as `YELLOW` or `DARK_BLUE`.
 - `state` is `waiting`, `answered`, `refused`, `unsent` (the request never left this device) or
   `lost` (no answer within 45 seconds). Ask every quarter of a second or slower while it is
   `waiting`. An ended request is given once.
