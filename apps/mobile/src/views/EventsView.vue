@@ -196,12 +196,16 @@ async function createEvent(): Promise<void> {
     nodeStore.logUi("Warn", "[events] create blocked: callsign=Unset");
     return;
   }
+  const preview = mecpPreview.value;
+  if (!preview.ok) {
+    return;
+  }
   isCreatingEvent.value = true;
   try {
-    nodeStore.logUi("Info", `[events] creating MECP event body="${mecpPreview.value}".`);
+    nodeStore.logUi("Info", `[events] creating MECP event body="${preview.text}".`);
     await eventsStore.upsertLocal({
       type: createForm.category,
-      summary: mecpPreview.value,
+      summary: preview.text,
     });
     resetCreateForm();
     isCreateFormVisible.value = false;
@@ -384,11 +388,12 @@ async function deleteEvent(uid: string): Promise<void> {
 
         <div class="mecp-preview" aria-label="MECP body preview">
           <span>Body</span>
-          <strong>{{ mecpPreview }}</strong>
+          <strong v-if="mecpPreview.ok">{{ mecpPreview.text }}</strong>
+          <strong v-else role="alert">{{ mecpPreview.error }}</strong>
         </div>
       </section>
 
-      <button type="submit" :disabled="!appReady || isCreatingEvent" :title="appReady ? 'Add event' : readinessHint">
+      <button type="submit" :disabled="!appReady || isCreatingEvent || !mecpPreview.ok" :title="appReady ? 'Add event' : readinessHint">
         {{ isCreatingEvent ? "Adding event..." : "Add event" }}
       </button>
     </form>

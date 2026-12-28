@@ -5,7 +5,7 @@ import { mecpModuleUrl } from "./mecpTestModule.mjs";
 const { decodeMecpMessage, encodeMecpMessage, mecpEventLabel } = await import(mecpModuleUrl);
 
 test("MECP encoding round-trips every portable boundary field", () => {
-  const encoded = encodeMecpMessage({
+  const { text: encoded } = encodeMecpMessage({
     severity: 1,
     codes: ["R03"],
     mode: "portable",
@@ -19,7 +19,7 @@ test("MECP encoding round-trips every portable boundary field", () => {
       callsign: "medic/1",
     },
   });
-  assert.equal(encoded, "MECP/1/R03 9999pax 90.0,-180.0 #case-1 9999min @zh-cn @2359 ~MEDIC/1");
+  assert.equal(encoded, "MECP/1/R03 90.0,-180.0 @2359 @zh-cn ~MEDIC/1 #case-1 9999pax 166h39min");
   const decoded = decodeMecpMessage(encoded);
 
   assert.equal(decoded.valid, true);
@@ -52,8 +52,18 @@ test("MECP encoding rejects values that its decoder cannot represent", () => {
   ];
 
   for (const input of invalidInputs) {
-    assert.throws(() => encodeMecpMessage(input), /Invalid MECP/);
+    assert.equal(encodeMecpMessage(input).ok, false, JSON.stringify(input));
   }
+});
+
+test("MECP encoding refuses a message over 200 bytes", () => {
+  const details = "x".repeat(189);
+  assert.equal(encodeMecpMessage({ severity: 2, codes: ["P01"], details }).bytes, 200);
+  assert.equal(encodeMecpMessage({ severity: 2, codes: ["P01"], details: `${details}x` }).ok, false);
+});
+
+test("MECP encoding refuses a tab in the details", () => {
+  assert.equal(encodeMecpMessage({ severity: 2, codes: ["P01"], details: "a\tb" }).ok, false);
 });
 
 test("MECP decoding reports out-of-range coordinates without accepting them", () => {
