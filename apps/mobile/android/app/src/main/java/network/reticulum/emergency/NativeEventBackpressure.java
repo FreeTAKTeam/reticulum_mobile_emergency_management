@@ -60,6 +60,10 @@ final class NativeEventBackpressure {
         if (!"lxmf_delivery".equals(destinationKind) && !"LxmfDelivery".equals(announceClass)) {
             return false;
         }
+        // A hub's appData can be hex-encoded MessagePack, so the words below are not in it.
+        if ("RchHubServer".equals(announceClass)) {
+            return true;
+        }
         final String appData = payload.getString("appData", "").toLowerCase(Locale.US);
         return appData.contains("r3akt")
             || appData.contains("emergencymessages")
