@@ -105,10 +105,11 @@ test("timeline projection shows decoded values as labels and the rest as details
 });
 
 test("timeline projection keeps severity, category and position when the spacing is wrong", () => {
-  for (const content of [
-    "MECP/0/M01 40.5,-75.5 trapped ",
-    "MECP/0/M01  40.5,-75.5 trapped",
-    "MECP/0/M01 40.5,-75.5\ntrapped",
+  for (const [content, warnings] of [
+    // MECP 1.6.0 (ADR 0008): trailing whitespace and runs of spaces are valid.
+    ["MECP/0/M01 40.5,-75.5 trapped ", 0],
+    ["MECP/0/M01  40.5,-75.5 trapped", 0],
+    ["MECP/0/M01 40.5,-75.5\ntrapped", 1],
   ]) {
     // Not normalized, so the decoder sees the text exactly as sent.
     const record = { ...normalizeEvent({ uid: "e1", updatedAt: 1 }) };
@@ -120,7 +121,7 @@ test("timeline projection keeps severity, category and position when the spacing
     assert.equal(timeline.mecp.categoryCode, "M", content);
     assert.equal(timeline.mecp.details, "trapped", content);
     assert.deepEqual(timeline.position, { lat: 40.5, lon: -75.5 }, content);
-    assert.match(timeline.mecp.warnings[0], /^Not valid MECP/, content);
+    assert.equal(timeline.mecp.warnings.filter((warning) => /^Not valid MECP/.test(warning)).length, warnings, content);
   }
 });
 

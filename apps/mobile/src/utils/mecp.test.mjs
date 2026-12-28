@@ -170,8 +170,6 @@ test("MECP decoding still reads REM's household status and SOS bodies", () => {
 test("MECP decoding keeps the severity of a message with wrong spacing and warns about it", () => {
   const warning = "Not valid MECP: it has extra spaces or a line break.";
   for (const [input, details] of [
-    ["MECP/0/M01 trapped ", "trapped"],
-    ["MECP/0/M01  trapped", "trapped"],
     ["MECP/0/M01 trapped\nhelp", "trapped help"],
     ["MECP/0/ M01\ttrapped", "trapped"],
   ]) {
@@ -185,6 +183,11 @@ test("MECP decoding keeps the severity of a message with wrong spacing and warns
     assert.deepEqual(decoded.warnings, [warning], input);
   }
   assert.equal(decodeMecpMessage("MECP/0/M01 trapped").readable, true);
+  // MECP 1.6.0 (ADR 0008): trailing whitespace and runs of spaces are valid.
+  for (const input of ["MECP/0/M01 trapped ", "MECP/0/M01  trapped"]) {
+    assert.equal(decodeMecpMessage(input).valid, true, input);
+    assert.deepEqual(decodeMecpMessage(input).warnings, [], input);
+  }
   assert.deepEqual(decodeMecpMessage("MECP/0/M01 trapped\n").warnings, []);
   for (const input of ["MECP/4/M01 trapped ", "MECP/0/  trapped", "Bridge  closed"]) {
     assert.equal(decodeMecpMessage(input).readable, false, input);

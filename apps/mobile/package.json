@@ -26,6 +26,7 @@
     "@capacitor/preferences": "^7.0.0",
     "@capacitor/share": "^7.0.0",
     "@mdi/js": "7.4.47",
+    "@mecp/mecp": "1.6.1",
     "@phosphor-icons/vue": "^2.2.1",
     "@reticulum/node-client": "file:../../packages/node-client",
     "maplibre-gl": "^6.4.1",

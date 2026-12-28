@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mecpModuleUrl } from "./mecpTestModule.mjs";
 
 // MECP conformance suite from mecp-org/MECP, pinned to a release tag.
-const SUITE_URL = "https://raw.githubusercontent.com/mecp-org/MECP/v1.5.0";
+const SUITE_URL = "https://raw.githubusercontent.com/mecp-org/MECP/v1.6.1";
 /** Codes that REM sends and reads but MECP does not define (docs/adr/0006 there, #417 here). */
 const REM_CODES = ["B04"];
 
@@ -20,7 +20,7 @@ const [manifest, cases, codebook] = await Promise.all([
   getJson("freetext/tests.json"),
   getJson("languages/en.json"),
 ]);
-assert.equal(manifest.schemaVersion, 2, "this runner reads schemaVersion 2 cases only");
+assert.equal(manifest.schemaVersion, 3, "this runner reads schemaVersion 3 cases only");
 
 /** The whole decode in the suite's shape: absent keys are conventions that do not decode. */
 function decodeCase(input) {

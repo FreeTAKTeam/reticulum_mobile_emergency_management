@@ -1,24 +1,41 @@
+import { decode, type DecodeResult } from "@mecp/mecp";
 import type {
   DecodedMecpCode,
   DecodedMecpMessage,
+  MecpDecodedExtras,
   MecpEncodeExtras,
   MecpSeverity,
   ParsedMecpMessage,
 } from "./mecpTypes";
 import { findMecpEventCode, isMecpCategoryCode } from "./mecpCodes";
-import { decodeMecpFreetext, normalizeMecpReference } from "./mecpFreetext";
 
 export * from "./mecpCodes";
 export type * from "./mecpTypes";
 
 const MECP_PREFIX = "MECP/";
-/** MECP v1.5.0 §6.1 message pattern: severity, codes, optional free text. */
-const MESSAGE_PATTERN =
-  /^MECP\/([0-3])\/([A-Z][0-9]{2}(?: [A-Z][0-9]{2})*)(?: ([^ \t\n\f\r\u0085\u2028\u2029](?:[^\n\f\r\u0085\u2028\u2029]*[^ \t\n\f\r\u0085\u2028\u2029])?))?$/;
 /** Body that REM stored without its "MECP/2/" prefix. */
 const COMPACT_BODY_PATTERN = /^([A-Z])[0-9]{2}(?: |$)/;
 const CODE_PATTERN = /^[A-Z][0-9]{2}$/;
 const VALID_SEVERITIES = new Set<number>([0, 1, 2, 3]);
+/** A position the decoder did not read, found only to warn that it is out of range. */
+const COORDINATE_TEXT = /[+-]?[0-9]+\.[0-9]+, ?[+-]?[0-9]+\.[0-9]+/g;
+const ONLY_PUNCTUATION = /^[\p{P}\s]*$/u;
+const NO_EXTRAS: MecpDecodedExtras = {
+  appDesignator: null,
+  callsign: null,
+  etaMinutes: null,
+  language: null,
+  pax: null,
+  reference: null,
+  coordinates: null,
+  timestamp: null,
+};
+
+/** Tags that differ only in case or in `_` and `-` runs are the same tag. */
+function normalizeMecpReference(tag: string): string | null {
+  const id = tag.toLowerCase().replace(/[_-]+/g, "-");
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? id : null;
+}
 
 function normalizeCodeList(input: { code?: string; codes?: string[] }): string[] {
   const rawCodes = input.codes ?? (input.code ? [input.code] : []);
@@ -124,30 +141,62 @@ function repairSpacing(raw: string): string {
   return raw.replace(/[\s\u0085]+/g, " ").trim().replace(/^(MECP\/[0-3]\/) /, "$1");
 }
 
+function decodedExtras({ conventions, claims, freetext }: DecodeResult): MecpDecodedExtras {
+  const referenceClaim = claims.find((claim) => claim.name === "reference");
+  return {
+    appDesignator: conventions.appDesignator ?? null,
+    callsign: conventions.callsign ?? null,
+    etaMinutes: conventions.duration ?? null,
+    language: conventions.language ?? null,
+    pax: conventions.pax ?? null,
+    reference: conventions.reference && referenceClaim
+      ? { id: conventions.reference, text: freetext.slice(referenceClaim.start, referenceClaim.end) }
+      : null,
+    coordinates: conventions.gps ? { latitude: conventions.gps.lat, longitude: conventions.gps.lon } : null,
+    timestamp: conventions.timestamp?.replace(":", "") ?? null,
+  };
+}
+
+/** The free text without the claimed characters, tidied for display. */
+function tidyRemainder({ remainder, claims }: DecodeResult): string {
+  const tidy = remainder.replace(/\s+/g, " ").trim();
+  if (claims.length === 0) return tidy;
+  // Punctuation that only separated a claimed value ("#hut, bring water", "(4pax)") says nothing now.
+  return ONLY_PUNCTUATION.test(tidy) ? "" : tidy.replace(/^[ ,;:]+|[ ,;:]+$/g, "");
+}
+
+function outOfRangeCoordinateWarnings(remainder: string): string[] {
+  return [...remainder.matchAll(COORDINATE_TEXT)]
+    .filter(([text]) => {
+      const [latitude, longitude] = text.split(",").map(Number);
+      return Math.abs(latitude) > 90 || Math.abs(longitude) > 180;
+    })
+    .map(([text]) => `Coordinates outside valid range: "${text}".`);
+}
+
 export function decodeMecpMessage(input: string): DecodedMecpMessage {
   const raw = input.replace(/(?:\r\n|\n|\r)$/, "");
-  const validMatch = withPrefix(raw).match(MESSAGE_PATTERN);
-  const match = validMatch ?? withPrefix(repairSpacing(raw)).match(MESSAGE_PATTERN);
-  const codes = match ? match[2].split(" ") : [];
-  const details = match?.[3] ?? "";
+  const validResult = decode(withPrefix(raw));
+  const result = validResult ?? decode(withPrefix(repairSpacing(raw)));
+  const codes = result?.codes ?? [];
   const codeDetails = codes.map(describeCode);
-  const freetext = decodeMecpFreetext(details, codes);
+  const remainder = result ? tidyRemainder(result) : "";
   return {
-    valid: Boolean(validMatch),
-    readable: Boolean(match),
-    severity: match ? Number(match[1]) as MecpSeverity : null,
+    valid: Boolean(validResult),
+    readable: Boolean(result),
+    severity: result?.severity ?? null,
     codes,
     category: codeDetails.find((detail) => detail.category !== null)?.category ?? null,
-    details,
+    details: result?.freetext ?? "",
     raw,
     byteLength: new TextEncoder().encode(raw).length,
     codeDetails,
-    extras: freetext.extras,
-    remainder: freetext.remainder,
+    extras: result ? decodedExtras(result) : { ...NO_EXTRAS },
+    remainder,
     warnings: [
-      ...(match && !validMatch ? ["Not valid MECP: it has extra spaces or a line break."] : []),
+      ...(result && !validResult ? ["Not valid MECP: it has extra spaces or a line break."] : []),
       ...codeDetails.filter((detail) => !detail.known).map((detail) => unknownCodeWarning(detail.code)),
-      ...freetext.warnings,
+      ...outOfRangeCoordinateWarnings(remainder),
     ],
   };
 }

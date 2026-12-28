@@ -14,6 +14,6 @@ async function moduleUrl(relativeUrl, dependencies = {}) {
 }
 
 export const mecpModuleUrl = await moduleUrl("./mecp.ts", {
+  "@mecp/mecp": import.meta.resolve("@mecp/mecp"),
   "./mecpCodes": await moduleUrl("./mecpCodes.ts"),
-  "./mecpFreetext": await moduleUrl("./mecpFreetext.ts"),
 });

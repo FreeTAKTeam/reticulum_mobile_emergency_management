@@ -6,7 +6,7 @@ import type {
   MecpSeverityOption,
 } from "./mecpTypes";
 
-// The MECP v1.5.0 codebook (languages/en.json), plus REM's own B04.
+// The MECP v1.6.1 codebook (languages/en.json), plus REM's own B04.
 
 export const MECP_SEVERITIES: MecpSeverityOption[] = [
   { value: 0, label: "Mayday", meaning: "Critical", status: "Red" },
@@ -112,6 +112,9 @@ export const MECP_EVENT_CODES: Record<MecpCategoryCode, MecpEventCode[]> = {
     { code: "C06", label: "What is status" },
     { code: "C07", label: "Can you reach" },
     { code: "C08", label: "Rendezvous at" },
+    { code: "C09", label: "Send police" },
+    { code: "C10", label: "Send firefighters" },
+    { code: "C11", label: "Send ambulance" },
   ],
   R: [
     { code: "R01", label: "Acknowledged" },
@@ -121,6 +124,9 @@ export const MECP_EVENT_CODES: Record<MecpCategoryCode, MecpEventCode[]> = {
     { code: "R05", label: "Redirecting to" },
     { code: "R06", label: "Stand by" },
     { code: "R07", label: "Situation resolved / all clear" },
+    { code: "R08", label: "Police coming" },
+    { code: "R09", label: "Firefighters coming" },
+    { code: "R10", label: "Ambulance coming" },
   ],
   D: [
     { code: "D01", label: "This is a drill" },
