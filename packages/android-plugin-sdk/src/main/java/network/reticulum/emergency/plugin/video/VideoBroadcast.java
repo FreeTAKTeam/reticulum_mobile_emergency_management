@@ -30,6 +30,7 @@ public final class VideoBroadcast {
     private final Thread asking = new Thread(this::ask, "rem-video-ask");
     private VideoSender sender;
     private String streamId;
+    private VideoHost.Team team;
     /** The encoder gives SPS and PPS once, often before the hub answers. */
     private byte[] header;
     private boolean stopped;
@@ -53,6 +54,11 @@ public final class VideoBroadcast {
     public void start() {
         host.setOnStopped(() -> end(VideoReason.NO_HOST));
         asking.start();
+    }
+
+    /** Who can watch, or null before the hub gave an address. */
+    public synchronized VideoHost.Team team() {
+        return team;
     }
 
     /** Takes one buffer of the encoder, with start codes. Until there is an address it keeps only SPS and PPS. */
@@ -129,6 +135,7 @@ public final class VideoBroadcast {
         synchronized (this) {
             if (!stopped) {
                 streamId = address.streamId;
+                team = address.team;
                 sender = ready;
                 if (header != null) {
                     ready.submit(header, 0);

@@ -109,10 +109,11 @@ fn a_video_of_this_device_is_named_and_asked_for_once() {
         (command.command_type, command.args)
     };
     // Named by the plugin, and cut to what the hub takes without breaking a letter.
-    let request = node
+    let (request, team) = node
         .request_video_publish("binox", Some("  Équipe forêt nord-ouest n°7 "))
         .expect("publish request");
     assert!(request.starts_with(VIDEO_PUBLISH_PREFIX));
+    assert_eq!((team.uid.as_str(), team.team_name.as_str()), (YELLOW_TEAM_UID, "YELLOW"));
     assert_eq!(
         sent(),
         (
@@ -137,4 +138,29 @@ fn a_video_of_this_device_is_named_and_asked_for_once() {
     );
     assert!(matches!(node.unpublish_video("0011"), Err(NodeError::InvalidConfig {})));
     assert!(rx.try_recv().is_err());
+}
+
+#[test]
+fn a_video_names_its_team_as_rem_does() {
+    let blue = "43341e5c822d99857fa6e8641f2ca9c0";
+    let mut directory = HubDirectorySnapshot::yellow_only(0);
+    directory.active_team_uid = blue.to_string();
+    let named = |directory: &HubDirectorySnapshot, aliases: &[crate::types::TeamAliasRecord]| {
+        let team = video_team(Some(directory), aliases);
+        (team.color, team.team_name)
+    };
+    let expected = |name: &str| ("BLUE".to_string(), name.to_string());
+    assert_eq!(named(&directory, &[]), expected("BLUE"), "not in the hub's list");
+    directory.teams.push(crate::types::HubTeamRecord {
+        uid: blue.to_string(),
+        color: "BLUE".to_string(),
+        team_name: "Harbour".to_string(),
+    });
+    assert_eq!(named(&directory, &[]), expected("Harbour"));
+    let alias = |uid: &str, alias: &str| crate::types::TeamAliasRecord {
+        team_uid: uid.to_string(),
+        alias: alias.to_string(),
+    };
+    assert_eq!(named(&directory, &[alias(YELLOW_TEAM_UID, "Home")]), expected("Harbour"));
+    assert_eq!(named(&directory, &[alias(blue, "Boats")]), expected("Boats"));
 }
