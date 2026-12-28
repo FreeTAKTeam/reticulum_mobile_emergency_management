@@ -131,7 +131,12 @@ pub extern "system" fn Java_network_reticulum_emergency_ReticulumBridge_listAnno
 ) -> jstring {
     let node = initialized_node_or_return!();
     match node.list_announces() {
-        Ok(items) => ok_json_result(&mut env, &json!({ "items": items })),
+        Ok(items) => ok_json_result(
+            &mut env,
+            &json!({
+                "items": items.iter().map(announce_record_json).collect::<Vec<_>>()
+            }),
+        ),
         Err(err) => {
             set_last_node_error(err);
             ptr::null_mut()

@@ -38,6 +38,16 @@ public class NativeEventBackpressureTest {
     }
 
     @Test
+    public void keepsHubAnnouncesWhoseAppDataIsMessagePack() {
+        final JSObject payload = new JSObject();
+        payload.put("announceClass", "RchHubServer");
+        payload.put("destinationKind", "lxmf_delivery");
+        payload.put("appData", "92c403524348");
+
+        assertTrue(NativeEventBackpressure.shouldDispatchToUi("announceReceived", payload));
+    }
+
+    @Test
     public void dropsPacketsWithoutMissionFieldsBeforeWebViewDispatch() {
         final JSObject payload = new JSObject();
         payload.put("sourceHex", "abc");

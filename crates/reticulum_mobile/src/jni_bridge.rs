@@ -166,4 +166,29 @@ mod derived_tier_contract_tests {
     }
 }
 
+#[cfg(test)]
+mod announce_contract_tests {
+    use super::*;
+
+    #[test]
+    fn a_listed_announce_names_its_class_like_the_live_event() {
+        let json = announce_record_json(&crate::types::AnnounceRecord {
+            destination_hex: "aa".repeat(16),
+            identity_hex: "bb".repeat(16),
+            destination_kind: "lxmf_delivery".to_string(),
+            announce_class: crate::types::AnnounceClass::RchHubServer {},
+            app_data: "92c403524348".to_string(),
+            display_name: Some("RCH".to_string()),
+            hops: 1,
+            interface_hex: "cc".repeat(16),
+            received_at_ms: 42,
+        });
+
+        assert_eq!(json["announce_class"], "RchHubServer");
+        assert_eq!(json["destination_kind"], "lxmf_delivery");
+        assert_eq!(json["destination_hex"], "aa".repeat(16));
+        assert_eq!(json["received_at_ms"], 42);
+    }
+}
+
 include!("jni_bridge/sensor_geometry_api.rs");

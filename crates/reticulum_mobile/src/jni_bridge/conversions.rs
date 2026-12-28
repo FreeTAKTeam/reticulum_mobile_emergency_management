@@ -269,6 +269,21 @@ fn announce_class_to_str(class: crate::types::AnnounceClass) -> &'static str {
     }
 }
 
+/// The class is a plain name, as in the live event; serde would write `{"RchHubServer":{}}`.
+fn announce_record_json(record: &crate::types::AnnounceRecord) -> serde_json::Value {
+    json!({
+        "destination_hex": record.destination_hex,
+        "identity_hex": record.identity_hex,
+        "destination_kind": record.destination_kind,
+        "announce_class": announce_class_to_str(record.announce_class),
+        "app_data": record.app_data,
+        "display_name": record.display_name,
+        "hops": record.hops,
+        "interface_hex": record.interface_hex,
+        "received_at_ms": record.received_at_ms
+    })
+}
+
 fn peer_change_json(change: &PeerChange) -> serde_json::Value {
     json!({
         "destinationHex": change.destination_hex,
