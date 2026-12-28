@@ -10,14 +10,14 @@ import { defaultSettings, gotoApp, seedAppStorage } from "./support/app";
 const GREEK_CALLSIGN_PATTERN = /^(Alpha|Beta|Gamma|Delta|Epsilon|Zeta|Eta|Theta|Iota|Kappa|Lambda|Mu|Nu|Xi|Omicron|Pi|Rho|Sigma|Tau|Upsilon|Phi|Chi|Psi|Omega)\d{3}$/;
 
 test("MECP utilities encode and parse compact event bodies", () => {
-  const message = encodeMecpMessage({
+  const { text: message } = encodeMecpMessage({
     severity: 2,
     codes: ["T01"],
     details: "#A1",
   });
 
   expect(message).toBe("MECP/2/T01 #A1");
-  expect(encodeMecpMessage({ severity: 2, codes: ["P01"], details: "   " })).toBe("MECP/2/P01");
+  expect(encodeMecpMessage({ severity: 2, codes: ["P01"], details: "   " }).text).toBe("MECP/2/P01");
   expect(parseMecpMessage(message)).toMatchObject({
     valid: true,
     severity: 2,
@@ -43,7 +43,7 @@ test("MECP utilities encode and parse compact event bodies", () => {
 });
 
 test("MECP utilities encode and decode structured protocol details", () => {
-  const message = encodeMecpMessage({
+  const { text: message } = encodeMecpMessage({
     severity: 1,
     codes: ["R03", "T99"],
     details: "north gate",
@@ -58,7 +58,7 @@ test("MECP utilities encode and decode structured protocol details", () => {
     },
   });
 
-  expect(message).toBe("MECP/1/R03 T99 4pax 45.5017,-73.5673 #a1 15min @en north gate");
+  expect(message).toBe("MECP/1/R03 T99 45.5017,-73.5673 @en #a1 4pax 15min north gate");
   expect(message).not.toContain("EAGLE/1");
   expect(message).not.toContain("@0930");
 
