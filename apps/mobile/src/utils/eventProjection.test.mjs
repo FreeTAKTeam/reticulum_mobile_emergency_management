@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import ts from "typescript";
-import { mecpModuleUrl } from "./mecpTestModule.mjs";
 
 async function transpiledUrl(relativeUrl, replacements = new Map()) {
   const source = (await readFile(new URL(relativeUrl, import.meta.url), "utf8"))
@@ -18,7 +17,7 @@ async function transpiledUrl(relativeUrl, replacements = new Map()) {
 
 const r3aktUrl = await transpiledUrl("./r3akt.ts");
 const eventUrl = await transpiledUrl("./eventProjection.ts", new Map([
-  ["./mecp", mecpModuleUrl],
+  ["./mecpCodes", await transpiledUrl("./mecpCodes.ts")],
   ["./r3akt", r3aktUrl],
 ]));
 const {
@@ -27,6 +26,16 @@ const {
   normalizeEvent,
   toTimelineRecord,
 } = await import(eventUrl);
+
+/** What Rust decodes from each text; a Rust test checks this file. */
+const decodedByRust = JSON.parse(await readFile(
+  new URL("../../../../packages/node-client/src/fixtures/mecp-events.json", import.meta.url), "utf8",
+));
+
+function mecpEvent(content, extra = {}) {
+  assert.ok(decodedByRust[content], `add ${content} to mecp-events.json`);
+  return normalizeEvent({ uid: "e1", content, updatedAt: 1, mecp: decodedByRust[content], ...extra });
+}
 
 test("legacy event shapes normalize into the native projection contract", () => {
   const event = normalizeEvent({
@@ -67,61 +76,43 @@ test("timeline projection retains plain event summaries and type tags", () => {
   });
 });
 
-test("timeline projection parses received compact MECP bodies with details", () => {
-  const event = normalizeEvent({
-    uid: "event-h01-bolle",
-    type: "Incident",
-    summary: "H01 Bolle",
-    callsign: "Poco",
-    updatedAt: 1_784_564_964_000,
-  });
-  const timeline = toTimelineRecord(event);
+test("timeline projection shows the MECP message that the runtime decoded", () => {
+  const timeline = toTimelineRecord(mecpEvent("H01 Bolle", { type: "Incident" }));
 
   assert.equal(timeline.type, "Have / Offer Resources");
-  assert.equal(timeline.mecp?.severity, "Safety");
-  assert.deepEqual(timeline.mecp?.codeLabels, ["have water available"]);
-  assert.equal(timeline.mecp?.details, "Bolle");
-});
-
-test("timeline projection removes an underscore language hint from details", () => {
-  const event = normalizeEvent({ uid: "e1", content: "MECP/3/L04 hi @zh_CN", updatedAt: 1 });
-  const timeline = toTimelineRecord(event);
-
-  assert.equal(timeline.mecp?.details, "hi");
-  assert.ok(timeline.mecp?.extras.includes("@zh-cn"));
+  assert.deepEqual(timeline.mecp, {
+    severity: "Safety",
+    severityStatus: "green",
+    category: "Have / Offer Resources",
+    categoryCode: "H",
+    codes: ["H01"],
+    codeLabels: ["have water available"],
+    details: "Bolle",
+    extras: [],
+    warnings: [],
+  });
 });
 
 test("timeline projection shows decoded values as labels and the rest as details", () => {
-  const timelineOf = (content) => toTimelineRecord(normalizeEvent({ uid: "e1", content, updatedAt: 1 })).mecp;
+  const timelineOf = (content) => toTimelineRecord(mecpEvent(content)).mecp;
 
   const report = timelineOf("MECP/1/S01 4 pax #Hut_2, 40.500000,-75.000000 bring blankets");
-  assert.deepEqual(report.extras, ["4 pax", "40.50000, -75.00000", "#Hut_2"]);
+  assert.deepEqual(report.extras, ["4 pax", "40.50000, -75.00000", "#hut-2"]);
   assert.equal(report.details, "bring blankets");
 
+  assert.deepEqual(timelineOf("MECP/3/L04 hi @zh_CN").extras, ["@zh-cn"]);
+  assert.deepEqual(timelineOf("MECP/1/T19 S07 water rising, 12 PAX leaving @6:30.").extras, ["12 pax", "@0630"]);
   assert.deepEqual(timelineOf("MECP/2/R03 45").extras, ["ETA 45 min"]);
   assert.deepEqual(timelineOf("MECP/2/R03 1h30min").extras, ["ETA 1 h 30 min"]);
-  assert.deepEqual(timelineOf("MECP/2/R03 48h").extras, ["ETA 2 d"]);
+  assert.deepEqual(timelineOf("MECP/2/R03 48h ~ok1abc").extras, ["ETA 2 d", "~OK1ABC"]);
   assert.deepEqual(timelineOf("MECP/2/U04 rem #site-a").extras, ["App: rem", "#site-a"]);
 });
 
-test("timeline projection keeps severity, category and position when the spacing is wrong", () => {
-  for (const content of [
-    "MECP/0/M01 40.5,-75.5 trapped ",
-    "MECP/0/M01  40.5,-75.5 trapped",
-    "MECP/0/M01 40.5,-75.5\ntrapped",
-  ]) {
-    // Not normalized, so the decoder sees the text exactly as sent.
-    const record = { ...normalizeEvent({ uid: "e1", updatedAt: 1 }) };
-    record.args = { ...record.args, content };
-    const timeline = toTimelineRecord(record);
-    assert.equal(timeline.type, "Medical", content);
-    assert.equal(timeline.mecp.severity, "Mayday", content);
-    assert.equal(timeline.mecp.severityStatus, "red", content);
-    assert.equal(timeline.mecp.categoryCode, "M", content);
-    assert.equal(timeline.mecp.details, "trapped", content);
-    assert.deepEqual(timeline.position, { lat: 40.5, lon: -75.5 }, content);
-    assert.match(timeline.mecp.warnings[0], /^Not valid MECP/, content);
-  }
+test("timeline projection names a code it does not know by the code itself", () => {
+  const timeline = toTimelineRecord(mecpEvent("MECP/3/Z99 hello"));
+  assert.equal(timeline.type, "MECP");
+  assert.deepEqual(timeline.mecp.codeLabels, ["Z99"]);
+  assert.deepEqual(timeline.mecp.warnings, ['Unknown MECP event code "Z99".']);
 });
 
 test("event type keywords replace stale tags and remove duplicates", () => {
@@ -132,15 +123,11 @@ test("event type keywords replace stale tags and remove duplicates", () => {
 });
 
 test("event position prefers the hub position over MECP coordinates", () => {
-  const base = { uid: "e1", content: "MECP/1/S02 40.000000,-75.000000", updatedAt: 1 };
-  const withBoth = normalizeEvent({ ...base, args: { latitude: 44, longitude: -63 } });
-  assert.deepEqual(toTimelineRecord(withBoth).position, { lat: 44, lon: -63 });
-
-  const mecpOnly = normalizeEvent(base);
-  assert.deepEqual(toTimelineRecord(mecpOnly).position, { lat: 40, lon: -75 });
-
-  const halfPosition = normalizeEvent({ ...base, args: { latitude: 44 } });
-  assert.deepEqual(toTimelineRecord(halfPosition).position, { lat: 40, lon: -75 });
+  const content = "MECP/1/S02 40.000000,-75.000000";
+  const positionOf = (args) => toTimelineRecord(mecpEvent(content, { args })).position;
+  assert.deepEqual(positionOf({ latitude: 44, longitude: -63 }), { lat: 44, lon: -63 });
+  assert.deepEqual(positionOf({}), { lat: 40, lon: -75 });
+  assert.deepEqual(positionOf({ latitude: 44 }), { lat: 40, lon: -75 });
 
   const none = normalizeEvent({ uid: "e2", content: "Field report", updatedAt: 1 });
   assert.equal(toTimelineRecord(none).position, undefined);

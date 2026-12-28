@@ -1,4 +1,4 @@
-import type { CommunityStatusProjectionRecord, EventProjectionRecord, ProjectionInvalidationEvent } from "@reticulum/node-client";
+import type { CommunityStatusProjectionRecord, EventProjectionRecord, MecpEventDraft, ProjectionInvalidationEvent } from "@reticulum/node-client";
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
@@ -185,6 +185,11 @@ export const useEventsStore = defineStore("events", () => {
     }
   }
 
+  /** The text to send, built by the runtime. Rejects with the reason when it cannot be sent. */
+  function encodeMecp(draft: MecpEventDraft): Promise<string> {
+    return getProjectionClient(nodeStore.settings.clientMode).encodeMecp(draft);
+  }
+
   async function upsertLocal(input: { type: string; summary: string; uid?: string }): Promise<void> {
     const localDisplayName = nodeStore.settings.displayName.trim() || "Unknown";
     const updatedAt = Date.now();
@@ -257,5 +262,5 @@ export const useEventsStore = defineStore("events", () => {
     .filter((entry) => Date.now() - entry.updatedAtMs <= 7 * 24 * 60 * 60_000)
     .sort((left, right) => right.updatedAtMs - left.updatedAtMs));
 
-  return { records, incomingRecords, hydrated, communityRecords, init, initReplication, upsertLocal, deleteLocal };
+  return { records, incomingRecords, hydrated, communityRecords, init, initReplication, encodeMecp, upsertLocal, deleteLocal };
 });

@@ -1,6 +1,6 @@
 import type { SensorGeometryClient } from "./contracts-sensors";
 import type { TelemetryPublicationSnapshot } from "./contracts-telemetry";
-import type { EventProjectionRecord } from "./contracts-events";
+import type { EventProjectionRecord, MecpEventDraft } from "./contracts-events";
 import type {
   LogLevel, HubMode, RnodeRegion, RnodeProfileId, RnodeConnectionMode, RuntimeReadinessState, PeerState, AnnounceDestinationKind,
   AnnounceClass, SendOutcome, LxmfDeliveryStatus, TransportDeliveryState, ApplicationAckState, SendMode, LxmfDeliveryMethod, LxmfDeliveryRepresentation,
@@ -177,6 +177,8 @@ export interface ReticulumNodeClient extends MapMarkerClient, PluginMapSessionCl
   getEamReadinessSummary(): Promise<EamReadinessSummaryRecord>;
   getEvents(): Promise<EventProjectionRecord[]>;
   getCommunityStatuses(): Promise<CommunityStatusProjectionRecord[]>;
+  /** The MECP text to send. Rejects with the reason when the draft cannot be a valid message. */
+  encodeMecp(draft: MecpEventDraft): Promise<string>;
   upsertEvent(event: EventProjectionRecord): Promise<void>;
   deleteEvent(uid: string, deletedAtMs?: number): Promise<void>;
   getTelemetryPublication(): Promise<TelemetryPublicationSnapshot | null>;

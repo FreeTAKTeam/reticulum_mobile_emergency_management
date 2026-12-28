@@ -177,7 +177,8 @@ fn event_projection_json(record: &EventProjectionRecord) -> serde_json::Value {
         "correlation_id": record.correlation_id,
         "topics": record.topics,
         "deleted_at": record.deleted_at_ms,
-        "updatedAt": record.updated_at_ms
+        "updatedAt": record.updated_at_ms,
+        "mecp": crate::mecp_events::decode_event(&record.content)
     })
 }
 

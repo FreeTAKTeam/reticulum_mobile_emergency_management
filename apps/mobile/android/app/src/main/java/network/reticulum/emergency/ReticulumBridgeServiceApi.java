@@ -255,6 +255,10 @@ public abstract class ReticulumBridgeServiceApi extends Service {
         return ReticulumBridge.getCommunityStatusesJson();
     }
 
+    public String encodeMecpJson(String payloadJson) {
+        return ReticulumBridge.encodeMecpJson(payloadJson);
+    }
+
     public int upsertEventJson(String payloadJson) {
         return ReticulumBridge.upsertEventJson(payloadJson);
     }

@@ -273,8 +273,8 @@ boundary: `stores/checklistsStore.ts:345-405` calls runtime client operations
 and refreshes projections instead of implementing checklist persistence itself.
 
 Residual helpers such as `utils/missionSync.ts:328-425` construct command/result
-and LXMF-field payloads; `utils/mecp.ts` contains encoders/decoders. Their presence
-alone does not prove that a current production path duplicates the runtime.
+and LXMF-field payloads. Their presence alone does not prove that a current
+production path duplicates the runtime.
 Trace callers before changing or removing them; do not extend frontend protocol
 implementations to bypass an available native capability.
 

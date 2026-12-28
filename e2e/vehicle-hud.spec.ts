@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoApp, seedAppStorage } from "./support/app";
+import { gotoApp, seedAppStorage, stubNativeMecpEncoder } from "./support/app";
 
 const HUD_KEY = "reticulum.mobile.vehicleHud.v1";
 const LANDSCAPE = { width: 844, height: 390 };
@@ -54,6 +54,7 @@ test("live HUD shows stored events and chat, own items excluded, and gives the a
     inboxMessages: [chat("m1", "Inbound", "Fuel is at the depot", 50_000), chat("m2", "Outbound", "my own reply", 1_000)],
   });
   await seedHud(page);
+  await stubNativeMecpEncoder(page);
   // An event of the operator's own, newer than Bravo's.
   await gotoApp(page, "/events");
   await page.getByRole("button", { name: "Add event", exact: true }).first().click();

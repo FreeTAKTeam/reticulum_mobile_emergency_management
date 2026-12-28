@@ -1,13 +1,7 @@
 import { operationalStorage } from "../services/operationalStorage";
-import type { EventProjectionRecord } from "@reticulum/node-client";
+import type { DecodedMecpEvent, EventProjectionRecord } from "@reticulum/node-client";
 
-import {
-  type DecodedMecpMessage,
-  decodeMecpMessage,
-  mecpCategoryLabel,
-  mecpSeverityLabel,
-  parseMecpMessage,
-} from "./mecp";
+import { mecpCategoryLabel, mecpSeverityOption } from "./mecpCodes";
 import { DEFAULT_R3AKT_MISSION_UID } from "./r3akt";
 
 const EVENT_STORAGE_KEY = "reticulum.mobile.events.v1";
@@ -22,7 +16,6 @@ export type EventTimelineRecord = {
   /** Event position from the hub, else the MECP coordinates; absent when neither exists. */
   position?: { lat: number; lon: number };
   mecp?: {
-    raw: string;
     severity: string;
     severityStatus: string;
     category: string;
@@ -32,7 +25,6 @@ export type EventTimelineRecord = {
     details: string;
     extras: string[];
     warnings: string[];
-    byteLength: number;
   };
 };
 
@@ -113,9 +105,7 @@ export function getEventContent(record: EventProjectionRecord): string {
 }
 
 function getEventType(record: EventProjectionRecord): string {
-  const parsedMecp = parseMecpMessage(record.args.content);
-  const fallback = parsedMecp.readable && parsedMecp.category ? parsedMecp.category : "Incident";
-  return decodeEventType(normalizeStringList(record.args.keywords), fallback);
+  return decodeEventType(normalizeStringList(record.args.keywords));
 }
 
 export function getEventUpdatedAt(record: EventProjectionRecord): number {
@@ -132,18 +122,34 @@ function formatDuration(minutes: number): string {
   return [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean).join(" ");
 }
 
-function formatMecpExtraLabels({ extras }: DecodedMecpMessage): string[] {
-  const { appDesignator, callsign, coordinates, etaMinutes, language, pax, reference, timestamp } = extras;
+function formatMecpExtraLabels(mecp: DecodedMecpEvent): string[] {
+  const { appDesignator, callsign, position, etaMinutes, language, pax, reference, timestamp } = mecp;
   return [
     appDesignator && `App: ${appDesignator}`,
     pax !== null && `${pax} pax`,
-    coordinates && `${coordinates.latitude.toFixed(5)}, ${coordinates.longitude.toFixed(5)}`,
-    reference?.text,
+    position && `${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`,
+    reference && `#${reference}`,
     etaMinutes !== null && `ETA ${formatDuration(etaMinutes)}`,
     language && `@${language}`,
-    timestamp && `@${timestamp}`,
+    timestamp && `@${timestamp.replace(":", "")}`,
     callsign && `~${callsign}`,
   ].filter((label) => typeof label === "string");
+}
+
+function toTimelineMecp(mecp: DecodedMecpEvent): NonNullable<EventTimelineRecord["mecp"]> {
+  const severity = mecpSeverityOption(mecp.severity);
+  return {
+    severity: severity.label,
+    severityStatus: severity.status.toLowerCase(),
+    category: mecpCategoryLabel(mecp.category),
+    categoryCode: mecp.category ?? "",
+    codes: mecp.codes.map(({ code }) => code),
+    codeLabels: mecp.codes.map(({ code, label }) =>
+      label === null ? code : label.replace(/^[A-Z]/, (first) => first.toLowerCase())),
+    details: mecp.details,
+    extras: formatMecpExtraLabels(mecp),
+    warnings: mecp.warnings,
+  };
 }
 
 export function isDeletedEvent(record: EventProjectionRecord): boolean {
@@ -151,47 +157,25 @@ export function isDeletedEvent(record: EventProjectionRecord): boolean {
 }
 
 export function toTimelineRecord(record: EventProjectionRecord): EventTimelineRecord {
-  const parsed = decodeMecpMessage(getEventContent(record));
-  const mecp = parsed.readable
-    ? {
-        raw: parsed.raw,
-        severity: mecpSeverityLabel(parsed.severity),
-        severityStatus: parsed.severity === 0 ? "red" : parsed.severity === 1
-          ? "yellow" : parsed.severity === 2 ? "green" : "unknown",
-        category: mecpCategoryLabel(parsed.category),
-        categoryCode: parsed.category ?? "",
-        codes: parsed.codes,
-        codeLabels: parsed.codeDetails.map((code) => code.known
-          ? code.label.replace(/^([A-Z])/, (_match, first: string) => first.toLowerCase())
-          : code.label),
-        details: parsed.remainder,
-        extras: formatMecpExtraLabels(parsed),
-        warnings: parsed.warnings,
-        byteLength: parsed.byteLength,
-      }
-    : undefined;
-  const position = eventPosition(record, parsed);
+  const position = eventPosition(record);
   return {
     uid: getEventUid(record),
-    type: parsed.readable ? mecpCategoryLabel(parsed.category) : getEventType(record),
+    type: record.mecp ? mecpCategoryLabel(record.mecp.category) : getEventType(record),
     summary: getEventContent(record),
     callsign: asTrimmedString(record.args.callsign) || "Unknown",
     updatedAt: getEventUpdatedAt(record),
     ...(position ? { position } : {}),
-    mecp,
+    mecp: record.mecp && toTimelineMecp(record.mecp),
   };
 }
 
-function eventPosition(
-  record: EventProjectionRecord,
-  parsed: DecodedMecpMessage,
-): EventTimelineRecord["position"] {
+function eventPosition(record: EventProjectionRecord): EventTimelineRecord["position"] {
   const { latitude, longitude } = record.args;
   if (typeof latitude === "number" && typeof longitude === "number") {
     return { lat: latitude, lon: longitude };
   }
-  const coordinates = parsed.readable ? parsed.extras.coordinates : null;
-  return coordinates ? { lat: coordinates.latitude, lon: coordinates.longitude } : undefined;
+  const position = record.mecp?.position;
+  return position ? { lat: position.latitude, lon: position.longitude } : undefined;
 }
 
 export function normalizeEvent(
@@ -218,9 +202,9 @@ export function normalizeEvent(
   const callsign = asTrimmedString(rawArgs.callsign) || asTrimmedString(raw.callsign)
     || sourceDisplayName || "Unknown";
   const baseKeywords = normalizeStringList(rawArgs.keywords ?? raw.keywords);
-  const parsedMecp = parseMecpMessage(content);
+  const mecp = raw.mecp as DecodedMecpEvent | undefined;
   const normalizedType = asTrimmedString(raw.type)
-    || decodeEventType(baseKeywords, parsedMecp.category ?? "Incident");
+    || decodeEventType(baseKeywords, mecp?.category ?? "Incident");
   const serverTime = toIsoString(rawArgs.server_time) ?? toIsoString(rawArgs.serverTime)
     ?? toIsoString(raw.serverTime) ?? new Date(updatedAt).toISOString();
   const clientTime = toIsoString(rawArgs.client_time) ?? toIsoString(rawArgs.clientTime)
@@ -253,6 +237,7 @@ export function normalizeEvent(
     deleted_at: typeof raw.deleted_at === "number" ? raw.deleted_at
       : typeof raw.deletedAt === "number" ? raw.deletedAt : undefined,
     updatedAt,
+    ...(mecp ? { mecp } : {}),
   };
 }
 

@@ -164,6 +164,9 @@ Some details are picked out and shown as labels, also inside a sentence:
 
 Only the first of each kind becomes a label. The rest stays in the details.
 
+An event can have at most 200 bytes, which is about 190 plain letters of details. If the
+event is too long or cannot be sent for another reason, the preview says why.
+
 ### MECP Categories
 
 | Code | Category | Used for |

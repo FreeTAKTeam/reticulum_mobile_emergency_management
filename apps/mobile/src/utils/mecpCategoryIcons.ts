@@ -1,4 +1,4 @@
-import { MECP_CATEGORIES } from "./mecp";
+import { MECP_CATEGORIES } from "./mecpCodes";
 
 // Rendering only: stroke-icon bodies for a 24x24 viewBox, shared by the event
 // composer and the map so a category looks the same in both. Static markup,

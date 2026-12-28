@@ -6,7 +6,7 @@ import {
   MECP_CATEGORIES,
   MECP_SEVERITIES,
   type MecpCategoryCode,
-} from "../utils/mecp";
+} from "../utils/mecpCodes";
 
 type SeverityTone = "red" | "yellow" | "green" | "unknown";
 

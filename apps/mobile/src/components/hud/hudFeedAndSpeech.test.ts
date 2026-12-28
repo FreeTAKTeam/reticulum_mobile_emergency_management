@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { effectScope, nextTick, ref, shallowRef } from "vue";
 
+import decodedByRust from "../../../../../packages/node-client/src/fixtures/mecp-events.json";
 import { useHudFeed } from "../../composables/useHudFeed";
 import { toTimelineRecord, normalizeEvent } from "../../utils/eventProjection";
 import { previewText, toHudEvent, type HudEvent, type HudMessage } from "../../utils/hudFeed";
@@ -25,7 +26,9 @@ beforeEach(() => { vi.useFakeTimers({ now: NOW }); });
 afterEach(() => { vi.useRealTimers(); });
 
 const decode = (content: string, callsign = "Bravo"): HudEvent =>
-  toHudEvent(toTimelineRecord(normalizeEvent({ uid: "e1", callsign, content, updatedAt: NOW })));
+  toHudEvent(toTimelineRecord(normalizeEvent({
+    uid: "e1", callsign, content, updatedAt: NOW, mecp: (decodedByRust as Record<string, unknown>)[content],
+  })));
 
 function feed(initial: Item[], visibleMs = 60_000, isReady = true) {
   const items = shallowRef(initial);
