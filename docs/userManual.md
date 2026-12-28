@@ -44,7 +44,7 @@ Use **More** to open:
 
 - **Action Messages**
 - **Events**
-- **Videos**
+- **Library** (with the team's live **Videos**)
 - **Peers**
 - **Settings**
 - **Vehicle HUD** (only after you activate it)
@@ -239,7 +239,7 @@ If nobody has shared telemetry yet, the map may be empty.
 
 Videos lists what your team streams right now, for example from a drone or night vision. It needs an RCH hub with a video server, and you must be in the team.
 
-1. Open **More**, then **Videos**.
+1. Open **More**, then **Library**, then the **Videos** tab.
 2. Tap **Watch** on a video.
 3. Tap **Maximize** to fill the screen. The back button makes it small again.
 4. Tap **Stop watching** when you are done.
@@ -252,7 +252,7 @@ Videos lists what your team streams right now, for example from a drone or night
 The **Phone Camera** plugin sends what your phone's camera sees. There is no sound.
 
 1. Open **Settings > Plugins > Phone Camera** and tap **Activate**. Allow it to **Send live video to your team**.
-2. Open **More**, then **Videos**, and tap **Open** next to Phone Camera.
+2. Open **More**, then **Library**, then the **Videos** tab, and tap **Open** next to Phone Camera.
 3. Hold the phone sideways. Choose the quality at the bottom left. A higher quality uses more data.
 4. Tap **Send**. When it says **Live**, your team can watch.
 5. Tap **Stop** when you are done. The video also stops when you leave the screen or lock the phone.
@@ -608,7 +608,7 @@ Some pages start empty on purpose.
 | Checklists | No checklist data or templates loaded yet |
 | Map | No telemetry received yet |
 | Events | No local or shared events yet |
-| Videos | No hub, or nobody in your team streams |
+| Library > Videos | No hub, or nobody in your team streams |
 | Peers | No REM announces heard yet |
 
 An empty screen does not always mean something is wrong. It often means the app is waiting for local data, peer traffic, or a ready node.

@@ -305,7 +305,7 @@ const moreRouteNames = new Set([
   "events",
   "event-mecp-help",
   "message-status-help",
-  "peers", "settings", "manage-teams", "videos",
+  "peers", "settings", "manage-teams", "library",
 ]);
 
 const moreActive = computed(() => menuOpen.value || moreRouteNames.has(String(route.name ?? "")) || route.path.startsWith("/settings/"));

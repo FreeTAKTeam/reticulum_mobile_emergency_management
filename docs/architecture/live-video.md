@@ -19,14 +19,14 @@ and the announcement format in R3AKT's
 | Rust `runtime/video_receive.rs` | Announcements (field 13) and answers (field 10), from the configured hub only |
 | Rust `node/videos.rs` | Requests to the hub, and whether an IP connection is up |
 | JNI `videos_api.rs`, Java `ReticulumNodeVideosPluginApi` | JSON calls: list, refresh, request to watch, take its answer |
-| Vue `VideosView`, `LiveVideoPlayer`, `videosStore`, `useLiveVideo` | The screen, the WebRTC connection and the words for each state |
+| Vue `VideosView`, `LiveVideoPlayer`, `videosStore`, `useLiveVideo` | The Videos tab of the Library, the WebRTC connection and the words for each state |
 
 ## What is live
 
 - A start adds a video or changes it, and an end removes it. Both carry a revision of the hub. REM ignores one that is not higher than what it knows, because messages can arrive late, twice or in the wrong order.
 - The hub's word is good for 30 minutes from when it was sent. After that the video reads "Not confirmed since 14:20", because it may well be live. After a day without word REM forgets it.
 - `mission.video.list` confirms the videos in the answer. If the answer holds all of them, a video that is missing has ended, unless it was announced after REM asked.
-- REM asks for the list by itself 20 seconds after a start, if an interface other than a radio is up. Otherwise it asks when the person opens Videos or presses Refresh.
+- REM asks for the list by itself 20 seconds after a start, if an interface other than a radio is up. Otherwise it asks when the person opens the Videos tab or presses Refresh.
 - Without a hub, or in Autonomous mode, there are no videos and REM asks nobody.
 
 ## Watching

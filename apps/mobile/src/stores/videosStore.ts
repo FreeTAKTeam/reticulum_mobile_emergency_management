@@ -34,7 +34,7 @@ export const useVideosStore = defineStore("videos", () => {
     }
     for (const video of videos) {
       if (video.confirmed) {
-        void notifyOperationalUpdateOnce("video", notificationKey(video), "Live video", videoName(video), { route: "/videos" });
+        void notifyOperationalUpdateOnce("video", notificationKey(video), "Live video", videoName(video), { route: "/library/videos" });
       }
     }
   }

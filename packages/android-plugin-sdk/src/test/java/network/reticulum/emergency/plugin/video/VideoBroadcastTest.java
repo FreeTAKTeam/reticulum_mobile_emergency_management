@@ -98,6 +98,19 @@ public final class VideoBroadcastTest {
     }
 
     @Test
+    public void theEncodersHeaderIsKeptWhenItComesBeforeTheAddress() throws Exception {
+        video.start();
+        expect(VideoBroadcast.State.ASKING);
+        askedNext("video.publish");
+        // Encoders give SPS and PPS once, at the start.
+        video.submit(new byte[] {0, 0, 1, 0x67, 0x42, 0, 0x1e, 0, 0, 1, 0x68, 1}, 0);
+        hubAnswer = address();
+        expect(VideoBroadcast.State.CONNECTING, "keyframe");
+        video.submit(new byte[] {0, 0, 1, 0x65, 1, 2, 3}, 33_000);
+        expect(VideoBroadcast.State.LIVE);
+    }
+
+    @Test
     public void theHubsRefusalAndRemsAreTold() throws Exception {
         hubAnswer = new JSONObject().put("state", "refused").put("reason", "unauthorized");
         video.start();

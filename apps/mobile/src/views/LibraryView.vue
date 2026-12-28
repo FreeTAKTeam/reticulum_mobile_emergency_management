@@ -7,13 +7,18 @@ import {
   PhPlus as Plus,
 } from "@phosphor-icons/vue";
 import type { LibraryItem } from "@reticulum/node-client";
+import { useRoute, useRouter } from "vue-router";
 
 import { type LibraryKindFilter, type LibrarySection, useLibraryStore } from "../stores/libraryStore";
 import { peerDisplayName, peerForDestination } from "../stores/messagingModel";
 import { useNodeStore } from "../stores/nodeStore";
+import VideosView from "./VideosView.vue";
 
 const library = useLibraryStore();
 const nodeStore = useNodeStore();
+const route = useRoute();
+const router = useRouter();
+const showVideos = computed(() => route.params.tab === "videos");
 const sharingItem = ref("");
 const shareTarget = ref("");
 const sharePeers = computed(() => {
@@ -55,6 +60,11 @@ const kinds: { id: LibraryKindFilter; label: string }[] = [
   { id: "image", label: "Images" },
   { id: "file", label: "Files" },
 ];
+
+function openSection(section: LibrarySection): void {
+  library.section = section;
+  if (showVideos.value) void router.replace("/library");
+}
 
 const emptyCopy = computed(() => {
   if (library.section === "rch") {
@@ -130,14 +140,18 @@ onUnmounted(() => {
         :key="entry.id"
         type="button"
         class="tab-button"
-        :class="{ active: library.section === entry.id }"
-        @click="library.section = entry.id"
+        :class="{ active: !showVideos && library.section === entry.id }"
+        @click="openSection(entry.id)"
       >
         {{ entry.label }}
       </button>
+      <button type="button" class="tab-button" :class="{ active: showVideos }" @click="router.replace('/library/videos')">
+        Videos
+      </button>
     </nav>
 
-    <section class="panel">
+    <VideosView v-if="showVideos" />
+    <section v-else class="panel">
       <div class="filter-row">
         <div class="kind-chips" role="radiogroup" aria-label="Type">
           <button

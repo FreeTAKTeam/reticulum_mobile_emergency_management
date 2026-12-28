@@ -30,6 +30,8 @@ public final class VideoBroadcast {
     private final Thread asking = new Thread(this::ask, "rem-video-ask");
     private VideoSender sender;
     private String streamId;
+    /** The encoder gives SPS and PPS once, often before the hub answers. */
+    private byte[] header;
     private boolean stopped;
 
     /**
@@ -53,11 +55,16 @@ public final class VideoBroadcast {
         asking.start();
     }
 
-    /** Takes one buffer of the encoder, with start codes. Does nothing until there is an address. */
+    /** Takes one buffer of the encoder, with start codes. Until there is an address it keeps only SPS and PPS. */
     public void submit(byte[] annexB, long presentationTimeUs) {
         final VideoSender current;
         synchronized (this) {
             current = sender;
+            if (current == null) {
+                for (byte[] unit : H264.units(annexB)) {
+                    if (H264.type(unit) == H264.SPS) header = annexB;
+                }
+            }
         }
         if (current != null) {
             current.submit(annexB, presentationTimeUs);
@@ -123,6 +130,9 @@ public final class VideoBroadcast {
             if (!stopped) {
                 streamId = address.streamId;
                 sender = ready;
+                if (header != null) {
+                    ready.submit(header, 0);
+                }
                 ready.start();
                 return;
             }
