@@ -296,6 +296,7 @@ impl RuntimeLxmfSdk {
             relay_destination_hex: report.relay_destination,
             fallback_stage: None,
             receipt_hash_hex: report.receipt_hash,
+            outgoing,
         })
     }
 }

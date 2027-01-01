@@ -355,6 +355,7 @@ mod tests {
     include!("node/tests/support.rs");
     include!("node/tests/plugin_relay.rs");
     include!("node/tests/local_propagation.rs");
+    include!("node/tests/stale_link_chat.rs");
     include!("node/tests/checklist_contracts_checklist_create_online_args_match_support.rs");
     include!("node/tests/checklist_contracts_checklist_upload_snapshot_uses_compressed_.rs");
     include!("node/tests/checklist_initial_sync.rs");
@@ -404,6 +405,7 @@ mod tests {
     include!("node/tests/marker_pictures.rs");
     include!("node/tests/library_hub.rs");
     include!("node/tests/videos.rs");
+    include!("node/tests/stale_link_mission.rs");
 }
 
 include!("node/sensor_admission.rs");

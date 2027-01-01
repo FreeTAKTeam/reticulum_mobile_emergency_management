@@ -38,6 +38,19 @@ test("failed chat text remains visible and can be retried", async ({ page }) => 
         sentAtMs: now - 1_000,
         updatedAtMs: now - 1_000,
       },
+      {
+        messageIdHex: "native-unproven-77",
+        conversationId: peerDestination,
+        direction: "Outbound",
+        destinationHex: peerDestination,
+        bodyUtf8: "No proof yet",
+        method: "Direct",
+        state: "SentDirect",
+        transportState: "SentDirect",
+        applicationAckState: "NotRequired",
+        sentAtMs: now,
+        updatedAtMs: now,
+      },
     ],
   });
 
@@ -47,6 +60,9 @@ test("failed chat text remains visible and can be retried", async ({ page }) => 
     await page.getByRole("button", { name: new RegExp(`^${peerDestination}`) }).click();
   }
   await expect(failedBody).toBeVisible();
+  const unproven = page.locator(".bubble", { hasText: "No proof yet" });
+  await expect(unproven.locator(".bubble-meta")).toContainText("Sent");
+  await expect(unproven.locator(".bubble-meta")).not.toContainText("Delivered");
   await expect(page.getByText("No current LXMF route is available.")).toBeVisible();
 
   const retry = page.getByRole("button", {

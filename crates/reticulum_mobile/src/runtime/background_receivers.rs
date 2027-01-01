@@ -195,6 +195,8 @@ fn spawn_delivery_tracking_tasks(
                         }
                     }
                 }
+                // Before any retry: a retry can take long enough for a later proof to arrive.
+                close_unproven_links(&mut expired).await;
                 for pending in expired {
                     match retry_pending_ack_timeout_via_propagation(&state, &bus, &pending).await {
                         Ok(true) => continue,

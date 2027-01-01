@@ -12,7 +12,7 @@ struct PendingLxmfResend {
     propagation_fallback_attempted: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 struct PendingLxmfDelivery {
     message_id_hex: String,
     destination_hex: String,
@@ -26,6 +26,8 @@ struct PendingLxmfDelivery {
     relay_destination_hex: Option<String>,
     fallback_stage: Option<LxmfFallbackStage>,
     resend: Option<PendingLxmfResend>,
+    /// The link that carried the packet, until its transport proof arrives.
+    unproven_link: Option<Arc<TokioMutex<Link>>>,
     sent_at_ms: u64,
 }
 
@@ -37,13 +39,12 @@ struct PendingLxmfAcknowledgement {
     buffered_at_ms: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 struct RegisteredPendingLxmfDelivery {
     pending: PendingLxmfDelivery,
     buffered_ack: Option<PendingLxmfAcknowledgement>,
 }
 
-#[derive(Debug, Clone)]
 pub(crate) struct LxmfSendReport {
     pub(crate) outcome: RnsSendOutcome,
     pub(crate) message_id_hex: String,
@@ -57,6 +58,7 @@ pub(crate) struct LxmfSendReport {
     pub(crate) fallback_stage: Option<LxmfFallbackStage>,
     pub(crate) receipt_hash_hex: Option<String>,
     pub(crate) local_custody: Option<crate::types::LocalPropagationRecord>,
+    pub(crate) outgoing: Option<lxmf_runtime::CapturedOutgoing>,
 }
 
 struct RuntimeReceiptBridge {

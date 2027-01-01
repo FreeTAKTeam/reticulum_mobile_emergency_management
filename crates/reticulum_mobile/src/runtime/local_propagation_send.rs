@@ -254,6 +254,7 @@ async fn deposit_offline_message(
         fallback_stage: None,
         receipt_hash_hex: None,
         local_custody: Some(entry),
+        outgoing: None,
     })
 }
 

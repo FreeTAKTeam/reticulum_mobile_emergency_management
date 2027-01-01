@@ -170,6 +170,7 @@ fn emit_local_mission_custody(state: &NodeRuntimeState, bus: &EventBus, report: 
         relay_destination_hex: report.relay_destination_hex.clone(),
         fallback_stage: None,
         resend: None,
+        unproven_link: None,
         sent_at_ms: 0,
     };
     emit_lxmf_delivery_with_source(

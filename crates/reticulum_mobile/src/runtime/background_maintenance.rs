@@ -224,18 +224,19 @@ fn spawn_receipt_listener(
                     None,
                     record.detail.as_deref(),
                 );
-                bus.emit(NodeEvent::MessageUpdated {
-                    message: record.clone(),
-                });
+                upsert_message_record(&state, &bus, record, false).await;
             }
 
             let pending = state
                 .pending_lxmf_deliveries
                 .lock()
                 .await
-                .values()
+                .values_mut()
                 .find(|pending| pending.message_id_hex == message_id_hex)
-                .cloned();
+                .map(|pending| {
+                    pending.unproven_link = None;
+                    pending.clone()
+                });
             if let Some(pending) = pending {
                 sdk.record_delivery_acknowledged(
                     &pending.message_id_hex,

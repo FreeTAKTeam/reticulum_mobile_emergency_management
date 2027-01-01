@@ -139,6 +139,7 @@ fn test_lxmf_report(
 ) -> LxmfSendReport {
     LxmfSendReport {
         local_custody:None,
+        outgoing: None,
         outcome: RnsSendOutcome::SentDirect,
         message_id_hex: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string(),
         resolved_destination_hex: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
@@ -167,6 +168,7 @@ fn test_pending_delivery(resend: Option<PendingLxmfResend>) -> PendingLxmfDelive
         relay_destination_hex: None,
         fallback_stage: None,
         resend,
+        unproven_link: None,
         sent_at_ms: now_ms(),
     }
 }

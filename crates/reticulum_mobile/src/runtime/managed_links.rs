@@ -472,6 +472,7 @@ async fn register_pending_lxmf_delivery(
         relay_destination_hex: report.relay_destination_hex.clone(),
         fallback_stage: report.fallback_stage,
         resend,
+        unproven_link: None,
         sent_at_ms: now_ms(),
     };
 

@@ -362,6 +362,7 @@ async fn acknowledge_local_application_message(
                 relay_destination_hex: candidate.relay.clone(),
                 fallback_stage: None,
                 resend: None,
+                unproven_link: None,
                 sent_at_ms: 0,
             };
             emit_lxmf_delivery_with_source(
