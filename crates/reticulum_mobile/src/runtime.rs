@@ -16,6 +16,7 @@ include!("runtime/scheduler.rs");
 include!("runtime/delivery_events.rs");
 include!("runtime/result_delivery.rs");
 include!("runtime/projections.rs");
+include!("runtime/ignored_peers.rs");
 include!("runtime/delivery_health.rs");
 include!("runtime/destination_resolution.rs");
 include!("runtime/propagation.rs");
