@@ -21,6 +21,17 @@
                 let _ = resp.send(Ok(()));
                 break;
             }
+            #[cfg(test)]
+            Command::OutputLinkStatus { destination_hex, resp } => {
+                let status = match parse_address_hash(&destination_hex) {
+                    Ok(destination) => match state.transport.delivery_link(&destination).await {
+                        Some(link) => Some(link.lock().await.status()),
+                        None => None,
+                    },
+                    Err(_) => None,
+                };
+                let _ = resp.send(status);
+            }
             Command::AnnounceNow {} => {
                 spawn_manual_announce(
                     &command_executor,

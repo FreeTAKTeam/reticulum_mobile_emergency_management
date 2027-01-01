@@ -371,6 +371,20 @@ async fn close_output_links_for_direct_delivery_failure(
     }
 }
 
+/// Only inbound traffic revives a `Stale` link, and LXMF-rs keeps waiting for its activation
+/// for the whole connect timeout even once it is `Closed`. Closing ours makes the send open a
+/// fresh link; a link the peer opened is left alone because the send never waits on it.
+async fn close_stale_output_link(transport: &Transport, destination: &AddressHash) {
+    let Some(link) = transport.delivery_link(destination).await else {
+        return;
+    };
+    let mut link = link.lock().await;
+    if link.is_initiator() && link.status() == LinkStatus::Stale {
+        info!("[link][maintain] destination={destination} status=closed reason=stale-before-send");
+        link.close();
+    }
+}
+
 async fn peer_direct_delivery_available(state: &NodeRuntimeState, destination_hex: &str) -> bool {
     let destinations = equivalent_direct_delivery_destinations(state, destination_hex, None).await;
     let now = now_ms();

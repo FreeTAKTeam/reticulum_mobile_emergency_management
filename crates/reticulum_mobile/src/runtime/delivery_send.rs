@@ -254,6 +254,7 @@ async fn send_lxmf_with_legacy_delivery_policy(
                 ),
             );
             ensure_current_telemetry_delivery(state, traffic_class, requested_destination_hex, metadata.as_ref())?;
+            close_stale_output_link(&state.transport, &destination).await;
             state
                 .sdk
                 .send_lxmf_with_direct_attempt(
