@@ -173,61 +173,6 @@ fn normalized_unique_destinations(destinations: impl IntoIterator<Item = String>
     normalized
 }
 
-async fn mark_peer_destinations_ignored(state: &NodeRuntimeState, destinations: &[String]) {
-    let destinations = normalized_unique_destinations(destinations.iter().cloned());
-    if destinations.is_empty() {
-        return;
-    }
-    {
-        let mut ignored = state.ignored_peer_destinations.lock().await;
-        ignored.extend(destinations.iter().cloned());
-    }
-    if let Err(err) = state.app_state.add_ignored_peer_destinations(&destinations) {
-        debug!(
-            "[peers] failed to persist ignored destinations={} reason={}",
-            destinations.join(","),
-            err,
-        );
-    }
-}
-
-async fn clear_ignored_peer_destinations(state: &NodeRuntimeState, destinations: &[String]) {
-    let destinations = normalized_unique_destinations(destinations.iter().cloned());
-    if destinations.is_empty() {
-        return;
-    }
-    {
-        let mut ignored = state.ignored_peer_destinations.lock().await;
-        for destination in &destinations {
-            ignored.remove(destination);
-        }
-    }
-    if let Err(err) = state
-        .app_state
-        .remove_ignored_peer_destinations(&destinations)
-    {
-        debug!(
-            "[peers] failed to clear ignored destinations={} reason={}",
-            destinations.join(","),
-            err,
-        );
-    }
-}
-
-async fn peer_destinations_are_ignored(
-    state: &NodeRuntimeState,
-    destinations: impl IntoIterator<Item = String>,
-) -> bool {
-    let destinations = normalized_unique_destinations(destinations);
-    if destinations.is_empty() {
-        return false;
-    }
-    let ignored = state.ignored_peer_destinations.lock().await;
-    destinations
-        .iter()
-        .any(|destination| ignored.contains(destination))
-}
-
 async fn apply_saved_peer_management_projection(
     state: &NodeRuntimeState,
     bus: &EventBus,
@@ -235,7 +180,6 @@ async fn apply_saved_peer_management_projection(
 ) -> Result<(), NodeError> {
     let desired_destinations = normalized_saved_peer_destinations(saved_peers);
     let desired_set = desired_destinations.iter().cloned().collect::<HashSet<_>>();
-    clear_ignored_peer_destinations(state, desired_destinations.as_slice()).await;
 
     let (cleanup_destinations, changed_destinations, desired_targets) = {
         let mut messaging = state.messaging.lock().await;
@@ -301,6 +245,8 @@ async fn apply_saved_peer_management_projection(
 
     cleanup_removed_saved_destinations(state, cleanup_destinations.as_slice()).await;
     mark_peer_destinations_ignored(state, cleanup_destinations.as_slice()).await;
+    // After the saved profiles are recorded, so a fresh start also knows their identities.
+    clear_ignored_peer_destinations(state, desired_destinations.as_slice()).await;
 
     reconcile_team_link_targets(state).await?;
     for target in desired_targets {

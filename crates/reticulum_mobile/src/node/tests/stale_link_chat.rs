@@ -3,6 +3,7 @@ async fn chat_over_a_restarted_peers_stale_link_is_delivered_only_after_proof() 
     let _guard = test_lock().lock().await;
     let (relay, node_a, node_b) = start_node_pair("stale-link-chat").await;
     let destination = node_b.get_status().lxmf_destination_hex;
+    remove_and_save_again(&node_a, &node_b);
     let config_b = node_b.inner.lock().unwrap().active_config.clone().unwrap();
     let send = |body: &str| {
         node_a
@@ -93,4 +94,37 @@ async fn unproven_direct_only_chat_times_out_instead_of_using_custody() {
     assert!(node_a.list_local_propagation().unwrap().is_empty());
     stop_node(node_a).await;
     relay.shutdown().await;
+}
+
+/// Removal ignores every alias of a peer; one left over refuses custody for the saved peer.
+fn remove_and_save_again(node: &Node, peer: &Node) {
+    let status = peer.get_status();
+    let app_state = node.inner.lock().unwrap().app_state.clone();
+    let saved = SavedPeerRecord {
+        destination_hex: status.lxmf_destination_hex.clone(),
+        label: None,
+        saved_at_ms: 1,
+        identity_hex: Some(status.identity_hex.clone()),
+        lxmf_destination_hex: Some(status.lxmf_destination_hex.clone()),
+        app_data: None,
+        display_name: None,
+        last_route_seen_at_ms: None,
+        last_hops: None,
+        circle_tier: CircleTier::default(),
+    };
+    app_state
+        .add_ignored_peer_destinations(&[status.app_destination_hex])
+        .unwrap();
+    node.set_saved_peers(vec![saved.clone()]).unwrap();
+    node.set_saved_peers(Vec::new()).unwrap();
+    let ignored = app_state.get_ignored_peer_destinations().unwrap();
+    assert!(
+        ignored.contains(&status.identity_hex),
+        "the fixture must ignore an alias, ignored={ignored:?}"
+    );
+    node.set_saved_peers(vec![saved]).unwrap();
+    assert_eq!(
+        app_state.get_ignored_peer_destinations().unwrap(),
+        Vec::<String>::new()
+    );
 }
