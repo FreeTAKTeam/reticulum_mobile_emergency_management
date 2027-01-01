@@ -1,12 +1,7 @@
-#[expect(
-    clippy::too_many_arguments,
-    reason = "chat command boundary keeps the existing request and response explicit"
-)]
 fn spawn_send_lxmf_command(
     executor: &RuntimeCommandExecutor,
     state: &NodeRuntimeState,
     bus: &EventBus,
-    receipt_tracker: &ReceiptTracker,
     request: SendLxmfRequest,
     requested_destination_hex: String,
     fields_bytes: Vec<u8>,
@@ -14,7 +9,6 @@ fn spawn_send_lxmf_command(
 ) {
     let state = state.clone();
     let bus = bus.clone();
-    let receipt_tracker = receipt_tracker.clone();
     log_send_task(
         SendTaskClass::General,
         format!(
@@ -135,14 +129,9 @@ fn spawn_send_lxmf_command(
                     request: to_sdk_send_request(&request),
                     message_id_hex: report.message_id_hex.clone(),
                 });
-            if !matches!(report.method, LxmfDeliveryMethod::Propagated {}) {
-                register_receipt_tracking(
-                    &receipt_tracker,
-                    report.receipt_hash_hex.as_deref(),
-                    report.message_id_hex.as_str(),
-                );
-            }
-            Ok::<String, NodeError>(report.message_id_hex)
+            let message_id_hex = report.message_id_hex.clone();
+            track_chat_proof(&state, &bus, request.clone(), report).await;
+            Ok::<String, NodeError>(message_id_hex)
         }
         .await;
         if let Err(err) = &result {

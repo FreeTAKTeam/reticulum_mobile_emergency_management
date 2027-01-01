@@ -127,7 +127,7 @@
                 );
             }
             Command::SendLxmf {request,requested_destination_hex,fields_bytes,resp} => {
-                spawn_send_lxmf_command(&command_executor,&state,&bus,&receipt_tracker,request,requested_destination_hex,fields_bytes,resp);
+                spawn_send_lxmf_command(&command_executor,&state,&bus,request,requested_destination_hex,fields_bytes,resp);
             }
             Command::RetryLxmf {
                 message_id_hex,
@@ -136,7 +136,6 @@
             } => {
                 let state = state.clone();
                 let bus = bus.clone();
-                let receipt_tracker = receipt_tracker.clone();
                 log_send_task(
                     SendTaskClass::General,
                     format!(
@@ -196,19 +195,25 @@
                             OutboundTrafficClass::Chat {},
                             |message| message.traffic_class,
                         );
-                        let report = send_lxmf_with_delivery_policy(
-                            &state,
-                            &bus,
-                            outbound.request.destination_hex.as_str(),
-                            outbound.request.body_utf8.as_bytes(),
-                            outbound.request.title.clone(),
-                            None,
-                            None,
-                            match outbound.request.effective_send_mode() {
+                        let request = SendLxmfRequest {
+                            destination_hex: outbound.request.destination_hex.clone(),
+                            body_utf8: outbound.request.body_utf8.clone(),
+                            title: outbound.request.title.clone(),
+                            send_mode: match outbound.request.effective_send_mode() {
                                 sdkmsg::SendMode::Auto => SendMode::Auto {},
                                 sdkmsg::SendMode::DirectOnly => SendMode::DirectOnly {},
                                 sdkmsg::SendMode::PropagationOnly => SendMode::PropagationOnly {},
                             },
+                        };
+                        let report = send_lxmf_with_delivery_policy(
+                            &state,
+                            &bus,
+                            request.destination_hex.as_str(),
+                            request.body_utf8.as_bytes(),
+                            request.title.clone(),
+                            None,
+                            None,
+                            request.send_mode,
                             SendTaskClass::General,
                             true,
                         OutboundTrafficClass::Chat {},
@@ -280,13 +285,7 @@
                                 message_id_hex: outbound.message_id_hex.clone(),
                             },
                         );
-                        if !matches!(report.method, LxmfDeliveryMethod::Propagated {}) {
-                            register_receipt_tracking(
-                                &receipt_tracker,
-                                report.receipt_hash_hex.as_deref(),
-                                outbound.message_id_hex.as_str(),
-                            );
-                        }
+                        track_chat_proof(&state, &bus, request, report).await;
                         Ok::<(), NodeError>(())
                     }
                     .await;

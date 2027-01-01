@@ -248,9 +248,7 @@ async fn acknowledge_chat_delivery(
             None,
             record.detail.as_deref(),
         );
-        bus.emit(NodeEvent::MessageUpdated {
-            message: record.clone(),
-        });
+        upsert_message_record(state, bus, record.clone(), false).await;
         info!(
             "[lxmf][chat] acknowledged message_id={} source={}",
             record.message_id_hex,
