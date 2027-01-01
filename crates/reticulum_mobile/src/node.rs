@@ -404,6 +404,7 @@ mod tests {
     include!("node/tests/marker_pictures.rs");
     include!("node/tests/library_hub.rs");
     include!("node/tests/videos.rs");
+    include!("node/tests/stale_link_mission.rs");
 }
 
 include!("node/sensor_admission.rs");

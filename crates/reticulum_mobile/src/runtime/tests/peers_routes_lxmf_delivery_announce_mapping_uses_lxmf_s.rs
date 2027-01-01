@@ -167,6 +167,7 @@ fn test_pending_delivery(resend: Option<PendingLxmfResend>) -> PendingLxmfDelive
         relay_destination_hex: None,
         fallback_stage: None,
         resend,
+        unproven_link: None,
         sent_at_ms: now_ms(),
     }
 }

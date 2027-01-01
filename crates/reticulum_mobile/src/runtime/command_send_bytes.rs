@@ -131,6 +131,7 @@ fn spawn_send_bytes_command(
                 {
                     let pending = &registered.pending;
                     if !matches!(report.method, LxmfDeliveryMethod::Propagated {}) {
+                        watch_unproven_link(&state, report).await;
                         register_receipt_tracking(
                             &receipt_tracker,
                             report.receipt_hash_hex.as_deref(),

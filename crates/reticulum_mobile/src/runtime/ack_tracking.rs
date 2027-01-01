@@ -158,13 +158,56 @@ fn should_retry_pending_ack_timeout_via_propagation(
         })
 }
 
+/// Remember the link of a submitted packet; the receipt listener forgets it on a proof.
+async fn watch_unproven_link(state: &NodeRuntimeState, report: &LxmfSendReport) {
+    if !matches!(report.method, LxmfDeliveryMethod::Direct {})
+        || !matches!(report.representation, LxmfDeliveryRepresentation::Packet {})
+        || report.receipt_hash_hex.is_none()
+    {
+        return;
+    }
+    let Ok(destination) = parse_address_hash(&report.resolved_destination_hex) else {
+        return;
+    };
+    let link = state.transport.delivery_link(&destination).await;
+    if let Some(pending) = state
+        .pending_lxmf_deliveries
+        .lock()
+        .await
+        .values_mut()
+        .find(|pending| pending.message_id_hex == report.message_id_hex)
+    {
+        pending.unproven_link = link;
+    }
+}
+
+/// A link whose peer process died stays `Active` for minutes, so without a proof a retry would
+/// reuse it. Closes only the captured links, never a concurrent replacement.
+async fn close_unproven_links(expired: &mut [PendingLxmfDelivery]) {
+    for pending in expired {
+        if let Some(link) = pending.unproven_link.take() {
+            info!(
+                "[lxmf][mission] no transport proof message_id={} destination={}; closing its link",
+                pending.message_id_hex, pending.destination_hex,
+            );
+            link.lock().await.close();
+        }
+    }
+}
+
+#[cfg(not(test))]
+const DIRECT_LXMF_ACK_TIMEOUT: Duration = DEFAULT_LXMF_ACK_TIMEOUT;
+// Shorter than the loopback link's own keepalive window, so tests retry while it is still Active.
+#[cfg(test)]
+const DIRECT_LXMF_ACK_TIMEOUT: Duration = Duration::from_secs(5);
+
 fn pending_ack_timeout_elapsed(pending: &PendingLxmfDelivery, now: u64) -> bool {
     let timeout = if matches!(pending.method, LxmfDeliveryMethod::Propagated {})
         || pending.relay_destination_hex.is_some()
     {
         PROPAGATED_LXMF_ACK_TIMEOUT
     } else {
-        DEFAULT_LXMF_ACK_TIMEOUT
+        DIRECT_LXMF_ACK_TIMEOUT
     };
     now.saturating_sub(pending.sent_at_ms)
         >= crate::numeric::u128_to_u64_saturating(timeout.as_millis())
