@@ -101,6 +101,11 @@ pub enum Command {
         resp: cb::Sender<Result<(), NodeError>>,
     },
     AnnounceNow {},
+    #[cfg(test)]
+    OutputLinkStatus {
+        destination_hex: String,
+        resp: cb::Sender<Option<LinkStatus>>,
+    },
     ConnectPeer {
         destination_hex: String,
         resp: cb::Sender<Result<(), NodeError>>,

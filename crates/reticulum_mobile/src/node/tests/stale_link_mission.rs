@@ -100,3 +100,53 @@ async fn missing_application_ack_after_a_proof_keeps_the_link() {
     stop_node(node_b).await;
     relay.shutdown().await;
 }
+
+fn wait_for_stale_output_link(node: &Node, destination_hex: &str) {
+    use reticulum::transport::destination::link::LinkStatus;
+    let commands = node.inner.lock().unwrap().cmd_tx.clone().unwrap();
+    let deadline = Instant::now() + TEST_TIMEOUT;
+    loop {
+        let (resp, status) = crossbeam_channel::bounded(1);
+        commands
+            .try_send(Command::OutputLinkStatus {
+                destination_hex: destination_hex.to_owned(),
+                resp,
+            })
+            .unwrap();
+        match status.recv_timeout(TEST_TIMEOUT).unwrap() {
+            Some(LinkStatus::Stale) => return,
+            Some(LinkStatus::Active) if Instant::now() < deadline => {}
+            other => panic!("the link never became Stale: {other:?}"),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn send_to_a_restarted_peer_does_not_wait_on_a_stale_link() {
+    let _guard = test_lock().lock().await;
+    // The RNode policy waits 75 s for a link, far longer than TEST_TIMEOUT.
+    let (relay, node_a, node_b) = start_node_pair_with_profile("stale-status-link", true).await;
+    let config_a = node_a.inner.lock().unwrap().active_config.clone().unwrap();
+    let destination_a = node_a.get_status().lxmf_destination_hex;
+    let updates = node_b.subscribe_events();
+    let (id, kind) = send_test_telemetry(&node_b, &node_a, "WarmLink");
+    wait_for_operational_ack(&updates, &id, &kind);
+
+    stop_node(node_a).await;
+    let node_a = Node::with_storage_dir(config_a.storage_dir.as_deref()).unwrap();
+    node_a.start(config_a.to_config()).unwrap();
+    wait_until_running(&node_a);
+    wait_for_stale_output_link(&node_b, &destination_a);
+
+    // `send_bytes` blocks until the packet is out, so the wait alone would miss a stall.
+    let started = Instant::now();
+    let (id, kind) = send_test_telemetry(&node_b, &node_a, "AfterStale");
+    wait_for_operational_ack(&updates, &id, &kind);
+    let elapsed = started.elapsed();
+    assert!(elapsed < TEST_TIMEOUT, "the send waited on the Stale link for {elapsed:?}");
+
+    stop_node(node_a).await;
+    stop_node(node_b).await;
+    relay.shutdown().await;
+}
