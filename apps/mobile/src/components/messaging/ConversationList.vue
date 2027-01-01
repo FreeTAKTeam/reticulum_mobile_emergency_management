@@ -80,8 +80,8 @@ function hasReadablePeerName(displayName: string, destinationHex: string): boole
 }
 
 function conversationStateLabel(state: string): string {
-  if (state === "SentDirect" || state === "Delivered") {
-    return "Delivered";
+  if (state === "SentDirect") {
+    return "Sent";
   }
   if (state === "SentToPropagation") {
     return "Sent to propagation";

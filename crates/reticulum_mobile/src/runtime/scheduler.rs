@@ -43,7 +43,6 @@ struct RegisteredPendingLxmfDelivery {
     buffered_ack: Option<PendingLxmfAcknowledgement>,
 }
 
-#[derive(Debug, Clone)]
 pub(crate) struct LxmfSendReport {
     pub(crate) outcome: RnsSendOutcome,
     pub(crate) message_id_hex: String,
@@ -57,6 +56,7 @@ pub(crate) struct LxmfSendReport {
     pub(crate) fallback_stage: Option<LxmfFallbackStage>,
     pub(crate) receipt_hash_hex: Option<String>,
     pub(crate) local_custody: Option<crate::types::LocalPropagationRecord>,
+    pub(crate) outgoing: Option<lxmf_runtime::CapturedOutgoing>,
 }
 
 struct RuntimeReceiptBridge {

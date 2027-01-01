@@ -148,8 +148,8 @@ function messageStateLabel(state: string, message: MessageRecord): string {
     Acknowledged: "Acknowledged", Expired: "Expired", Evicted: "Evicted from local storage",
   };
   if (custodyLabels[state]) return custodyLabels[state];
-  if (state === "SentDirect" || state === "Delivered") {
-    return "Delivered";
+  if (state === "SentDirect") {
+    return "Sent";
   }
   if (state === "SentToPropagation") {
     return "Sent to propagation";

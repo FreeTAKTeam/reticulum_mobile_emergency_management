@@ -17,6 +17,10 @@ current sharing permission and validated recipient identity, then deposits once.
 An absent open Link alone never selects custody. Busy, validation, permission,
 internal and storage failures do not establish that a peer is offline.
 
+One submitted message also enters custody: an `Auto` chat packet whose delivery
+proof never arrives. See the acknowledgement rules in
+[the architecture notes](../architecture.md).
+
 The compiled runtime captures a failed attempt's signed wire on the existing SDK
 blocking thread. Admission validates that exact wire's sender signature and
 recipient. If no wire was constructed, preparation occurs once at offline admission.

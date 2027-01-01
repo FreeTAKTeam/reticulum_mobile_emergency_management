@@ -675,6 +675,7 @@ Routing:
 
 Acknowledgement:
 - Direct packet delivery is tracked with the regular Reticulum/LXMF proof lifecycle. A valid proof marks transport state `Delivered`; completed direct resource transfer is also transport-delivered. Handoff to a propagation node remains `SentToPropagation`, since a relay receipt is not proof of final-recipient delivery.
+- A chat packet without a proof stays `SentDirect` (shown as "Sent"). RNS keeps a link `Active` for up to two keepalive intervals (12 minutes at most) after the peer process dies, and an announce does not prove that the peer still holds the link. So after 30 seconds without a proof (75 seconds on an RNode route) the runtime closes the link that carried the message. An `Auto` message then moves to local custody, which resends the same signed wire under the same message ID; a `DirectOnly` message, or one custody refuses, becomes `TimedOut` and can be retried by hand.
 - The runtime marks application state `Acknowledged` when it receives a matching standard LXMF `FIELD_RESULTS (0x0A)` response/event on the same `correlation_id` or `command_id`.
 - Plain chat does not require an application result. Current deployed REM clients still interoperate through the legacy text announce and `REM_DELIVERY_ACK` compatibility branch described above.
 

@@ -139,6 +139,7 @@ fn test_lxmf_report(
 ) -> LxmfSendReport {
     LxmfSendReport {
         local_custody:None,
+        outgoing: None,
         outcome: RnsSendOutcome::SentDirect,
         message_id_hex: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string(),
         resolved_destination_hex: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),

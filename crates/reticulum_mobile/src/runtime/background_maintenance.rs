@@ -224,9 +224,7 @@ fn spawn_receipt_listener(
                     None,
                     record.detail.as_deref(),
                 );
-                bus.emit(NodeEvent::MessageUpdated {
-                    message: record.clone(),
-                });
+                upsert_message_record(&state, &bus, record, false).await;
             }
 
             let pending = state
