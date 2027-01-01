@@ -154,7 +154,8 @@
   display: grid;
   gap: 2vmin;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  padding: 1vmin calc(2vmin + env(safe-area-inset-right, 0px)) 2vmin calc(2vmin + env(safe-area-inset-left, 0px));
+  /* Same inset on both sides, so the camera cutout does not push the speed off the compass centre. */
+  padding: 1vmin calc(2vmin + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))) 2vmin;
 }
 
 .hud-panel {
