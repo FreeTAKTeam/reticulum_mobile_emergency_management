@@ -326,7 +326,8 @@ export function createNodeClientEventsController(context: NodeClientEventsContex
     await refreshAnnounceState();
     await refreshOperationalSummaryProjection();
     await configureClientLogging();
-    await refreshHubRegistrationState(hubModeUsesRch(settings.hub.mode));
+    // Not awaited: an unreachable hub (already logged there) must not stop chat, events and the HUD from loading.
+    void refreshHubRegistrationState(hubModeUsesRch(settings.hub.mode)).catch(() => undefined);
     appendLog("Debug", `[startup] native runtime snapshot restored after ${reason}.`);
   }
 
